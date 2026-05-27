@@ -20,17 +20,20 @@ import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.IO
 import com.buzbuz.smartautoclicker.core.smart.debugging.data.DebugConfigurationLocalDataSource
 import com.buzbuz.smartautoclicker.core.smart.debugging.data.DebugReportLocalDataSource
-import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveImageEventOccurrence
+import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveEventOccurrence
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportEventOccurrence
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportOverview
 import com.buzbuz.smartautoclicker.core.smart.debugging.engine.DebugEngine
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,12 +47,14 @@ internal class DebuggingRepositoryImpl @Inject constructor(
 ) : DebuggingRepository {
 
 
+    private val ioScope: CoroutineScope = CoroutineScope(ioDispatcher + SupervisorJob())
+
     override val isLiveDebugging: Flow<Boolean> = debugEngine.isDebuggingSession.map { isDebuggingSession ->
         isDebuggingSession && isDebugViewEnabled()
     }
 
-    override val lastImageEventFulfilled: Flow<DebugLiveImageEventOccurrence?> =
-        debugEngine.lastImageEventFulfilled
+    override val lastImageEventProcessed: Flow<DebugLiveEventOccurrence?> =
+        debugEngine.lastEventProcessed
 
     override val isDebugReportAvailable: StateFlow<Boolean> =
         debugReportDataSource.isReportAvailable
@@ -61,11 +66,18 @@ internal class DebuggingRepositoryImpl @Inject constructor(
     override fun isDebugReportEnabled(): Boolean =
         debugConfigurationDataSource.isDebugReportEnabled()
 
-    override fun setDebuggingConfig(debugView: Boolean, debugReport: Boolean) =
-        debugConfigurationDataSource.setDebuggingConfig(
-            debugView = debugView,
-            debugReport = debugReport,
-        )
+    override fun setDebuggingConfig(debugView: Boolean, debugReport: Boolean) {
+        ioScope.launch {
+            // Debug report is being disabled, remove report files
+            if (!debugReport && isDebugViewEnabled()) debugReportDataSource.deleteReport()
+
+            debugConfigurationDataSource.setDebuggingConfig(
+                debugView = debugView,
+                debugReport = debugReport,
+            )
+        }
+    }
+
 
     override fun getLastReportOverview(): Flow<DebugReportOverview?> =
         flow {

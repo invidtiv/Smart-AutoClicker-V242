@@ -39,6 +39,23 @@
     <string name="item_event_occurrence_several_condition_processed">%1$d conditions traitées</string>
 
 
+    <!-- Debug Report Timeline filters dialog ====================================================================== -->
+
+    <string name="dialog_overlay_title_timeline_filters">Filtres</string>
+
+    <string name="field_debug_filter_image_events_title">Évènements d\'image</string>
+    <string name="field_debug_filter_image_events_show_desc_on">Afficher les occurrences des événements d\'image dans la chronologie</string>
+    <string name="field_debug_filter_image_events_show_desc_off">Masquer toutes les occurrences d\'événements d\'image dans la chronologie</string>
+
+    <string name="field_debug_filter_trigger_events_title">Évènements de déclencheurs</string>
+    <string name="field_debug_filter_trigger_events_show_desc_on">Afficher les occurrences des événements de déclencheurs dans la chronologie</string>
+    <string name="field_debug_filter_trigger_events_show_desc_off">Masquer toutes les occurrences d\'événements de déclencheur dans la chronologie</string>
+
+    <string name="field_debug_filter_events_show_title">Filtres</string>
+    <string name="field_debug_filter_events_show_select_desc">%1$d évènements</string>
+    <string name="field_debug_filter_events_show_select_desc_none">Aucun évènements</string>
+
+
     <!-- Debug Report Event Occurrence dialog ====================================================================== -->
 
     <string name="menu_item_debug_event_occurrence_conditions">Conditions</string>

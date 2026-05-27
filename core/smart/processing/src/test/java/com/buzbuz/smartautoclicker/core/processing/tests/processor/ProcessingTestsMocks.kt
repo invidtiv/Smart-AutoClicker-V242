@@ -96,7 +96,7 @@ internal fun SmartProcessingListener.monitorImageEventProcessing(
     val results = mutableMapOf<Long, Boolean>()
     events.forEach { event ->
         results.put(event.id.databaseId, false)
-        `when`(onImageEventFulfilled(eq(event), anyNotNull())).doAnswer { invocationOnMock ->
+        `when`(onEventActionsExecuted(eq(event), anyNotNull())).doAnswer { invocationOnMock ->
             results.put(event.id.databaseId, true)
             Unit
         }
@@ -112,9 +112,9 @@ internal fun SmartProcessingListener.verifyTriggerEventFulfilled(
 ): Unit = verify(
     mock = this,
     mode = if (expectedResult) times(processedCount) else never()
-).onTriggerEventFulfilled(event, event.expectedResult(expectedResult))
+).onEventProcessingCompleted(event, processedCount > 0, event.expectedResult(expectedResult))
 
 internal fun SmartProcessingListener.verifyTriggerEventNotProcessed(event: TriggerEvent) {
-    verify(this, never()).onTriggerEventFulfilled(event, event.expectedResult(true))
-    verify(this, never()).onTriggerEventFulfilled(event, event.expectedResult(false))
+    verify(this, never()).onEventProcessingCompleted(event, true, event.expectedResult(true))
+    verify(this, never()).onEventProcessingCompleted(event, false, event.expectedResult(false))
 }

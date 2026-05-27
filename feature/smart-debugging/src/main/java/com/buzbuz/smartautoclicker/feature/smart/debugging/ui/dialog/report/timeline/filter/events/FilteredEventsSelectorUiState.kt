@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 Kevin Buzeau
+ * Copyright (C) 2026 Kevin Buzeau
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -14,18 +14,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live
+package com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.report.timeline.filter.events
 
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
-
-/**
- * Event occurrence during a live debugging session.
- *
- * @param event the event that have been fulfilled.
- * @param imageConditionsResults the detection results for the condition interpreted for this event.
- */
-data class DebugLiveImageEventOccurrence(
-    val event: ImageEvent,
-    val imageConditionsResults: List<DebugLiveImageConditionResult>,
+data class FilteredEventsSelectorItem(
+    val eventId: Long,
+    val eventName: String,
+    val eventState: Boolean,
 )
-

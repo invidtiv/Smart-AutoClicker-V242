@@ -26,6 +26,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.processing.data.processor.state.ProcessingState
 import com.buzbuz.smartautoclicker.core.processing.data.scaling.ScalingManager
+import com.buzbuz.smartautoclicker.core.processing.domain.EventType
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListener
 
 import kotlinx.coroutines.yield
@@ -37,8 +38,8 @@ import kotlinx.coroutines.yield
  * @param randomize true to randomize the actions values a bit to avoid being taken for a bot.
  * @param imageEvents the list of scenario events to be detected.
  * @param bitmapSupplier provides the conditions bitmaps.
- * @param androidExecutor execute the actions requiring an interaction with Android..
- * @param onStopRequested called when a end condition of the scenario have been reached or all events are disabled.
+ * @param androidExecutor execute the actions requiring an interaction with Android.
+ * @param onStopRequested called when an end condition of the scenario have been reached or all events are disabled.
  * @param progressListener the object to notify for detection progress. Can be null if not required.
  */
 internal class ScenarioProcessor(
@@ -52,7 +53,7 @@ internal class ScenarioProcessor(
     androidExecutor: AndroidActionExecutor,
     unblockWorkaroundEnabled: Boolean = false,
     private val onStopRequested: () -> Unit,
-    private val progressListener: SmartProcessingListener,
+    private val progressListener: SmartProcessingListener?,
 ) {
 
     /** Handle the processing state of the scenario. */
@@ -101,9 +102,9 @@ internal class ScenarioProcessor(
 
         // Handle all trigger events enabled during previous processing
         if (!processingState.areAllTriggerEventsDisabled()) {
-            processTriggerEvents(processingState.getEnabledTriggerEvents()) { triggerEvent, results ->
-                actionExecutor.executeActions(triggerEvent, results)
-            }
+            progressListener?.onEventsListProcessingStarted(EventType.Trigger)
+            processTriggerEvents(processingState.getEnabledTriggerEvents())
+            progressListener?.onEventsProcessingCompleted(EventType.Trigger)
         }
 
         // Reset any values that needs to be reset for each iteration
@@ -111,13 +112,11 @@ internal class ScenarioProcessor(
         processingState.clearIterationState()
 
         // Handle the image detection
-        progressListener.onImageEventsProcessingStarted()
         if (!processingState.areAllImageEventsDisabled()) {
-            processImageEvents(screenFrame, processingState.getEnabledImageEvents()) { imageEvent, results ->
-                actionExecutor.executeActions(imageEvent, results)
-            }
+            progressListener?.onEventsListProcessingStarted(EventType.Image)
+            processImageEvents(screenFrame, processingState.getEnabledImageEvents())
+            progressListener?.onEventsProcessingCompleted(EventType.Image)
         }
-        progressListener.onImageEventsProcessingCompleted()
 
         // Loop is completed
         actionExecutor.onScenarioLoopFinished()
@@ -125,10 +124,7 @@ internal class ScenarioProcessor(
         return
     }
 
-    private suspend fun processTriggerEvents(
-        events: Collection<TriggerEvent>,
-        onFulfilled: suspend (TriggerEvent, ConditionsResults) -> Unit,
-    ) {
+    private suspend fun processTriggerEvents(events: Collection<TriggerEvent>) {
         for (triggerEvent in events) {
             // Enabled state of the event might have changed during the loop
             if (!processingState.isEventEnabled(triggerEvent.id.databaseId)) continue
@@ -136,27 +132,21 @@ internal class ScenarioProcessor(
             // No conditions ? This should not happen, skip this event
             if (triggerEvent.conditions.isEmpty()) continue
 
+            progressListener?.onEventProcessingStarted(triggerEvent)
             val results = conditionsVerifier.verifyConditions(
                 operator = triggerEvent.conditionOperator,
                 conditions = triggerEvent.conditions,
             )
 
+            progressListener?.onEventProcessingCompleted(triggerEvent, results.fulfilled == true, results.getAllTriggerConditionsResults())
             if (results.fulfilled  == true) {
-                progressListener.onTriggerEventFulfilled(
-                    event = triggerEvent,
-                    results = results.getAllTriggerConditionsResults(),
-                )
-
-                onFulfilled(triggerEvent, results)
+                actionExecutor.executeActions(triggerEvent, results)
+                progressListener?.onEventActionsExecuted(triggerEvent, results.getAllTriggerConditionsResults())
             }
         }
     }
 
-    private suspend fun processImageEvents(
-        screenFrame: Bitmap,
-        events: Collection<ImageEvent>,
-        onFulfilled: suspend (ImageEvent, ConditionsResults) -> Unit,
-    ) {
+    private suspend fun processImageEvents(screenFrame: Bitmap, events: Collection<ImageEvent>) {
         // Set the current screen image
         imageDetector.setScreenBitmap(screenFrame, processingTag)
 
@@ -166,19 +156,16 @@ internal class ScenarioProcessor(
                 // No conditions ? This should not happen, skip this event
                 if (imageEvent.conditions.isEmpty()) continue
 
-                progressListener.onImageEventProcessingStarted()
+                progressListener?.onEventProcessingStarted(imageEvent)
                 val results = conditionsVerifier.verifyConditions(
                     operator = imageEvent.conditionOperator,
                     conditions = imageEvent.conditions,
                 )
 
+                progressListener?.onEventProcessingCompleted(imageEvent, results.fulfilled == true, results.getAllImageConditionsResults())
                 if (results.fulfilled == true) {
-                    onFulfilled(imageEvent, results)
-
-                    progressListener.onImageEventFulfilled(
-                        event = imageEvent,
-                        results = results.getAllImageConditionsResults(),
-                    )
+                    actionExecutor.executeActions(imageEvent, results)
+                    progressListener?.onEventActionsExecuted(imageEvent, results.getAllImageConditionsResults())
 
                     if (!imageEvent.keepDetecting) break
                 }

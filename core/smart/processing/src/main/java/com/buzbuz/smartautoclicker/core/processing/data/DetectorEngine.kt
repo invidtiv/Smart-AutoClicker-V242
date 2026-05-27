@@ -52,6 +52,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.max
+import kotlin.system.measureNanoTime
 
 /**
  * Detects [ImageEvent] conditions on a display and execute its actions.
@@ -99,9 +101,9 @@ class DetectorEngine @Inject constructor(
      * This requires the media projection permission code and its data intent, they both can be retrieved using the
      * results of the activity intent provided by [MediaProjectionManager.createScreenCaptureIntent] (this Intent shows
      * the dialog warning about screen recording privacy). Any attempt to call this method without the correct screen
-     * capture intent result will leads to a crash.
+     * capture intent result will lead to a crash.
      *
-     * Once started, you can use [startDetection]. Once your are done, call [stopScreenRecord].
+     * Once started, you can use [startDetection]. Once you are done, call [stopScreenRecord].
      *
      * @param resultCode the result code provided by the screen capture intent activity result callback
      * [android.app.Activity.onActivityResult]
@@ -161,7 +163,8 @@ class DetectorEngine @Inject constructor(
         scenario: Scenario,
         imageEvents: List<ImageEvent>,
         triggerEvents: List<TriggerEvent>,
-        isATry: Boolean,
+        liveDebugging: Boolean,
+        generateReport: Boolean,
     ) {
         if (_state.value != DetectorState.RECORDING) {
             Log.w(TAG, "startDetection: Screen record is not started.")
@@ -196,13 +199,15 @@ class DetectorEngine @Inject constructor(
             imageDetector = detector
             detector.init()
 
-            // Setup listeners
-            debuggingListener.onSessionStarted(
-                scenario = scenario,
-                imageEvents = imageEvents,
-                triggerEvents = triggerEvents,
-                isAnElementTry = isATry,
-            )
+            // Setup listeners if needed
+            if (liveDebugging || generateReport) {
+                debuggingListener.onSessionStarted(
+                    scenario = scenario,
+                    imageEvents = imageEvents,
+                    triggerEvents = triggerEvents,
+                    generateLiveEvents = liveDebugging,
+                )
+            }
 
             // Instantiate the processor and initialize its detection state.
             scenarioProcessor = ScenarioProcessor(
@@ -216,7 +221,7 @@ class DetectorEngine @Inject constructor(
                 androidExecutor = actionExecutor,
                 unblockWorkaroundEnabled = settingsRepository.isInputBlockWorkaroundEnabled(),
                 onStopRequested = { stopDetection() },
-                progressListener  = debuggingListener,
+                progressListener  = if (liveDebugging || generateReport) debuggingListener else null,
             )
             scenarioProcessor?.onScenarioStart(context)
 
@@ -236,7 +241,7 @@ class DetectorEngine @Inject constructor(
         processingScope?.launch {
             if (_state.value == DetectorState.DETECTING) {
                 processingJob?.cancelAndJoin()
-                debuggingListener.onImageEventsProcessingCancelled()
+                debuggingListener.onEventsProcessingCancelled()
             }
 
 
@@ -332,9 +337,18 @@ class DetectorEngine @Inject constructor(
     private suspend fun processScreenImages() {
         _state.emit(DetectorState.DETECTING)
 
+        var processingDurationNs: Long
         while (processingJob?.isActive == true) {
             displayRecorder.acquireLatestBitmap()?.let { screenFrame ->
-                scenarioProcessor?.process(screenFrame)
+                processingDurationNs = measureNanoTime {
+                    scenarioProcessor?.process(screenFrame)
+                }
+
+                // Avoid looping infinitely to quickly for nothing.
+                if (processingDurationNs < MIN_PROCESSING_DURATION_NS) {
+                    delay(max(1, (MIN_PROCESSING_DURATION_NS - processingDurationNs) / 1000000))
+                }
+
             } ?: delay(NO_IMAGE_DELAY_MS)
         }
     }
@@ -344,7 +358,7 @@ class DetectorEngine @Inject constructor(
      * This allows to check the job state correctly within the [block], even quickly after its start, as the [launch]
      * method with the [CoroutineStart.DEFAULT] starts the coroutine execution before returning the resulting [Job].
      *
-     * The job will affected to the [processingJob] variable.
+     * The job will be affected to the [processingJob] variable.
      *
      * @param block the coroutine code which will be invoked in the context of the provided scope.
      */
@@ -381,6 +395,8 @@ internal enum class DetectorState {
  * This is to avoid spamming when there is no image.
  */
 private const val NO_IMAGE_DELAY_MS = 20L
+
+private const val MIN_PROCESSING_DURATION_NS = 1000000L
 
 /** Tag for logs. */
 private const val TAG = "DetectorEngine"
