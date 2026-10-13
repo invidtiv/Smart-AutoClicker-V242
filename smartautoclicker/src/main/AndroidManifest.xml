@@ -68,6 +68,16 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibilityservice" />
         </service>
 
+        <!-- Read-only ADB queries: list stored scenarios and report the current automation status. -->
+        <receiver
+            android:name="com.buzbuz.smartautoclicker.ScenarioQueryReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.buzbuz.smartautoclicker.action.LIST_SCENARIOS" />
+                <action android:name="com.buzbuz.smartautoclicker.action.GET_STATUS" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>

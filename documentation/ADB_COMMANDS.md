@@ -1,7 +1,17 @@
 # ADB Command Guide
 
 ## Objective
-Enable remote control of scenarios via ADB commands. You can launch a specific scenario by its database ID or its name.
+Enable remote control of scenarios via ADB commands. You can list the stored scenarios, launch a specific scenario by its database ID or its name, play/stop it without touching the screen, and query the current automation status.
+
+| Purpose | ADB command type | Action | Handler |
+|---|---|---|---|
+| Load a stored Smart or Dumb scenario (overlay) | `am start` | `com.buzbuz.smartautoclicker.action.START_SCENARIO` | `ScenarioActivity` |
+| Play (start detection/execution of) the loaded scenario | `am broadcast` | `com.buzbuz.smartautoclicker.action.PLAY_SCENARIO` | `SmartAutoClickerService` |
+| Stop detection/execution (overlay stays loaded) | `am broadcast` | `com.buzbuz.smartautoclicker.action.STOP_SCENARIO` | `SmartAutoClickerService` |
+| List every stored Smart and Dumb scenario (JSON) | `am broadcast` | `com.buzbuz.smartautoclicker.action.LIST_SCENARIOS` | `ScenarioQueryReceiver` |
+| Report the current automation status (JSON) | `am broadcast` | `com.buzbuz.smartautoclicker.action.GET_STATUS` | `ScenarioQueryReceiver` |
+
+See [launch_with_adb.md](./launch_with_adb.md) for the end-to-end guide (permissions setup, build, troubleshooting) and [ADB_INTENTS.md](./ADB_INTENTS.md) for the intent contract.
 
 ## ADB Launch Commands
 
@@ -29,6 +39,58 @@ Use the `--es` flag to pass the scenario name as a String.
 adb shell am start -a com.buzbuz.smartautoclicker.action.START_SCENARIO --es SCENARIO_NAME "<NAME>"
 ```
 
+## Play and stop the loaded scenario (no screen tap)
+
+`START_SCENARIO` only loads the overlay; it leaves the floating menu on the play button without starting the scenario. To press play from ADB, send the `PLAY_SCENARIO` broadcast to the running service. These broadcasts take no extras and act on whichever scenario is currently loaded (Smart or Dumb).
+
+Load, then play:
+
+```bash
+adb shell am start -W -a com.buzbuz.smartautoclicker.action.START_SCENARIO -p com.buzbuz.smartautoclicker.debug --el SCENARIO_ID <ID>
+adb shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO -p com.buzbuz.smartautoclicker.debug
+```
+
+Stop detection (the overlay stays loaded and can be replayed):
+
+```bash
+adb shell am broadcast -a com.buzbuz.smartautoclicker.action.STOP_SCENARIO -p com.buzbuz.smartautoclicker.debug
+```
+
+Notes:
+
+- Send `PLAY_SCENARIO` after the overlay has loaded. The service waits for the load to finish internally, but the broadcast is dropped if it arrives before the accessibility service is running at all.
+- `PLAY_SCENARIO` is idempotent: it is ignored if no scenario is loaded, if the engine is not ready, or if the scenario is already running. It follows the same path as the play button of the floating menu and of the notification.
+- `STOP_SCENARIO` stops detection/execution only. It does not close the overlay. For a full teardown (close the overlay, keep the accessibility service bound) open the app's main activity: `adb shell am start -W -n <package>/com.buzbuz.smartautoclicker.scenarios.ScenarioActivity`. Avoid `am force-stop`: it unbinds the accessibility service.
+- A successful broadcast prints `Broadcast completed: result=0`. That confirms delivery, not that the state changed; use `GET_STATUS` or observe the overlay's play/pause button to confirm.
+
+## List scenarios and read status
+
+Two read-only broadcasts answer with a JSON string. The answer is returned as the broadcast **result data** (printed inline by `am broadcast`) and also logged (`adb logcat -s ScenarioQueryReceiver`). Both work whether or not a scenario is loaded (the receiver is manifest-declared, so it cold-starts the app process if needed).
+
+List every stored Smart and Dumb scenario (use this to find the `SCENARIO_ID` to start):
+
+```bash
+adb shell am broadcast -a com.buzbuz.smartautoclicker.action.LIST_SCENARIOS -p com.buzbuz.smartautoclicker.debug
+```
+
+```text
+Broadcast completed: result=0, data="{"count":1,"scenarios":[{"id":1,"name":"My Scenario","type":"smart"}]}"
+```
+
+Report the current automation status:
+
+```bash
+adb shell am broadcast -a com.buzbuz.smartautoclicker.action.GET_STATUS -p com.buzbuz.smartautoclicker.debug
+```
+
+```text
+Broadcast completed: result=0, data="{"serviceRunning":true,"scenarioLoaded":true,"scenarioId":1,"scenarioName":"My Scenario","scenarioType":"smart","detecting":true}"
+```
+
+- `LIST_SCENARIOS` fields: `count`, then `scenarios[]` of `{id, name, type}` where `type` is `smart` or `dumb`.
+- `GET_STATUS` fields: `serviceRunning` (accessibility service bound), `scenarioLoaded` (overlay loaded), `scenarioId`, `scenarioName`, `scenarioType` (`smart`/`dumb`/null), `detecting` (scenario currently running).
+- These are read-only; they never start or stop automation.
+
 ## Technical Details
 
 ### Intent Action
@@ -50,5 +112,10 @@ adb shell am start -a com.buzbuz.smartautoclicker.action.START_SCENARIO --es SCE
     - Media Projection permission for Smart scenarios
 7.  If required permissions are missing, the application guides the user through the normal permission flow.
 
+### Broadcast Actions
+*   `com.buzbuz.smartautoclicker.action.PLAY_SCENARIO` / `STOP_SCENARIO`: handled by a receiver registered by `SmartAutoClickerService` while the accessibility service is bound; no extras.
+*   `com.buzbuz.smartautoclicker.action.LIST_SCENARIOS` / `GET_STATUS`: handled by the manifest-declared `ScenarioQueryReceiver`; ordered broadcast, JSON in the result data.
+*   `PAUSE_SCENARIO` is not available; use `STOP_SCENARIO` (stops the run, overlay stays).
+
 ## Support
-For more details on automation, check the [2025 Feature Specification](./FEATURE_SPEC_2025.md).
+For more details on automation, check the [2025 Feature Specification](./FEATURE_SPEC_2025.md) and the [implementation handoff](./HANDOFF_ADB_INTENT.md).

@@ -18,10 +18,15 @@ package com.buzbuz.smartautoclicker
 
 import android.accessibilityservice.AccessibilityService
 import android.app.Notification
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+
+import androidx.core.content.ContextCompat
 
 import com.buzbuz.smartautoclicker.core.base.Dumpable
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
@@ -69,6 +74,21 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class SmartAutoClickerService : AccessibilityService() {
 
+    companion object {
+        /**
+         * ADB broadcast action starting the detection/execution of the currently loaded scenario (equivalent to
+         * pressing the play button of the floating menu). Sent with:
+         * adb shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO -p <package>
+         */
+        const val ACTION_PLAY_SCENARIO = "com.buzbuz.smartautoclicker.action.PLAY_SCENARIO"
+        /**
+         * ADB broadcast action stopping the detection/execution of the currently loaded scenario (equivalent to
+         * pressing the pause button of the floating menu). The overlay stays loaded and can be played again. Sent with:
+         * adb shell am broadcast -a com.buzbuz.smartautoclicker.action.STOP_SCENARIO -p <package>
+         */
+        const val ACTION_STOP_SCENARIO = "com.buzbuz.smartautoclicker.action.STOP_SCENARIO"
+    }
+
     private val localServiceProvider = LocalServiceProvider
 
     private val localService: LocalService?
@@ -88,6 +108,19 @@ class SmartAutoClickerService : AccessibilityService() {
     @Inject lateinit var appComponentsProvider: AppComponentsProvider
     @Inject lateinit var actionExecutor: AndroidActionExecutor
     @Inject lateinit var debuggingRepository: DebuggingRepository
+
+    /** Receiver for the ADB scenario control broadcasts (play/stop the loaded scenario). */
+    private val scenarioControlReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            Log.i(TAG, "ADB scenario control broadcast received: ${intent?.action}")
+            when (intent?.action) {
+                ACTION_PLAY_SCENARIO -> localServiceProvider.localServiceInstance?.startDetection()
+                ACTION_STOP_SCENARIO -> localServiceProvider.localServiceInstance?.stopDetection()
+            }
+        }
+    }
+    /** Whether [scenarioControlReceiver] is currently registered, to avoid double register/unregister. */
+    private var isScenarioControlReceiverRegistered = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -124,9 +157,13 @@ class SmartAutoClickerService : AccessibilityService() {
                 onStop = ::onLocalServiceStopped,
             )
         )
+
+        registerScenarioControlReceiver()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        unregisterScenarioControlReceiver()
+
         localServiceProvider.localServiceInstance?.apply {
             stop()
             release()
@@ -136,6 +173,34 @@ class SmartAutoClickerService : AccessibilityService() {
         qualityMetricsMonitor.onServiceUnbind()
         actionExecutor.clear()
         return super.onUnbind(intent)
+    }
+
+    /**
+     * Register the receiver listening for the ADB play/stop scenario broadcasts. Exported so that it can be reached by
+     * `adb shell am broadcast`; consistent with the already ADB-facing START_SCENARIO intent of the ScenarioActivity.
+     */
+    private fun registerScenarioControlReceiver() {
+        if (isScenarioControlReceiverRegistered) return
+        ContextCompat.registerReceiver(
+            this,
+            scenarioControlReceiver,
+            IntentFilter().apply {
+                addAction(ACTION_PLAY_SCENARIO)
+                addAction(ACTION_STOP_SCENARIO)
+            },
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        isScenarioControlReceiverRegistered = true
+    }
+
+    private fun unregisterScenarioControlReceiver() {
+        if (!isScenarioControlReceiverRegistered) return
+        try {
+            unregisterReceiver(scenarioControlReceiver)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Scenario control receiver was not registered", e)
+        }
+        isScenarioControlReceiverRegistered = false
     }
 
     private fun onLocalServiceStarted(scenarioId: Long, isSmart: Boolean, serviceNotification: Notification?) {

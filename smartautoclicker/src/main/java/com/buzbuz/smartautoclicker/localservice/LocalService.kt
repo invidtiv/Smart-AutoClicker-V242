@@ -173,6 +173,32 @@ class LocalService(
         }
     }
 
+    /**
+     * Start the detection of the currently loaded scenario, without any user interaction on the overlay.
+     *
+     * This is the same code path as the play button of the floating menu / notification: for a Smart scenario it
+     * starts the detection (ignored by the engine if it is not in RECORDING state), for a Dumb scenario it starts the
+     * actions execution. It is safe to call at any time: it is ignored if nothing is loaded or if already running.
+     */
+    override fun startDetection() {
+        if (!isStarted) return
+        serviceScope.launch {
+            // Loading is delayed in startSmartScenario/startDumbScenario; wait for it before playing.
+            startJob?.join()
+            if (!isStarted) return@launch
+            play()
+        }
+    }
+
+    /**
+     * Stop the detection of the currently loaded scenario, keeping the overlay loaded (equivalent to the pause button
+     * of the floating menu). The scenario can be played again with [startDetection].
+     */
+    override fun stopDetection() {
+        if (!isStarted) return
+        pause()
+    }
+
     override fun stop() {
         if (!isStarted) return
         state = LocalServiceState(isStarted = false, isSmartLoaded = false)
