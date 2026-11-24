@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 Kevin Buzeau
+ * Copyright (C) 2026 Kevin Buzeau
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,6 +19,7 @@ package com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.config
 import android.content.Context
 import android.text.InputFilter
 import android.text.InputFilter.LengthFilter
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.ViewGroup
 
@@ -28,18 +29,22 @@ import androidx.lifecycle.repeatOnLifecycle
 
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.implementation.navbar.NavBarDialogContent
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.implementation.navbar.viewModels
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setItems
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setSelectedItem
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setChecked
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setDescription
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnClickListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setTitle
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setupDescriptions
-import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setError
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setLabel
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnTextChangedListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setText
+import com.buzbuz.smartautoclicker.core.ui.utils.MinMaxDoubleInputFilter
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.ContentScenarioConfigBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.toNaturalDisplayString
+import com.google.android.material.textfield.TextInputLayout
 
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -87,6 +92,30 @@ class ScenarioConfigContent(appContext: Context) : NavBarDialogContent(appContex
                 setOnClickListener(viewModel::toggleKeepScreenOn)
             }
 
+            fieldLimitFps.apply {
+                setTitle(context.getString(R.string.field_scenario_fps_limit_title))
+                setDescription(context.getString(R.string.field_scenario_fps_limit_desc))
+                setOnClickListener(viewModel::toggleFpsLimiter)
+            }
+
+            editFpsLimit.apply {
+                textLayout.endIconMode = TextInputLayout.END_ICON_NONE
+                setLabel(R.string.field_scenario_fps_rate_label)
+                setOnTextChangedListener {
+                    viewModel.setComputeRate(
+                        if (it.isNotEmpty()) it.toString().toDoubleOrNull() ?: return@setOnTextChangedListener
+                        else return@setOnTextChangedListener
+                    )
+                }
+            }
+            dialogController.hideSoftInputOnFocusLoss(editFpsLimit.textField)
+
+            fpsTimeUnitField.setItems(
+                label = context.getString(R.string.field_scenario_fps_rate_unit_label),
+                items = allComputeRateUnitDropdownItems(),
+                onItemSelected = viewModel::setComputeRateUnit,
+            )
+
             textSpeed.setOnClickListener { viewModel.decreaseDetectionQuality() }
             textPrecision.setOnClickListener { viewModel.increaseDetectionQuality() }
             seekbarResolution.addOnChangeListener { _, value, fromUser ->
@@ -100,41 +129,57 @@ class ScenarioConfigContent(appContext: Context) : NavBarDialogContent(appContex
     override fun onViewCreated() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { viewModel.scenarioName.collect(::updateScenarioName) }
-                launch { viewModel.scenarioNameError.collect(viewBinding.fieldScenarioName::setError) }
-                launch { viewModel.randomization.collect(::updateRandomization) }
-                launch { viewModel.keepScreenOn.collect(::updateKeepScreenOn) }
-                launch { viewModel.detectionQuality.collect(::updateQuality) }
+                launch { viewModel.uiState.collect(::updateUiState)}
             }
         }
     }
 
-    private fun updateScenarioName(name: String?) {
-        viewBinding.fieldScenarioName.setText(name)
+    private fun updateUiState(uiState: ScenarioConfigUiState?) {
+        uiState ?: return
+
+        viewBinding.apply {
+            fieldScenarioName.setText(uiState.name)
+
+            fieldAntiDetection.setChecked(uiState.randomizeChecked)
+            fieldAntiDetection.setDescription(if (uiState.randomizeChecked) 1 else 0)
+
+            fieldKeepScreenOn.setChecked(uiState.keepScreenOnChecked)
+            fieldKeepScreenOn.setDescription(if (uiState.keepScreenOnChecked) 1 else 0)
+        }
+
+        updateQuality(uiState.qualityUiState)
+        updateComputeRate(uiState.computeRateState)
     }
 
-    private fun updateRandomization(isEnabled: Boolean) {
-        viewBinding.fieldAntiDetection.apply {
-            setChecked(isEnabled)
-            setDescription(if (isEnabled) 1 else 0)
+    private fun updateComputeRate(state: ComputeRateLimitUiState) {
+        viewBinding.apply {
+            fieldLimitFps.setChecked(state.isEnabled)
+
+            editFpsLimit.textLayout.isEnabled = state.isEnabled
+            if (state.isEnabled) {
+                editFpsLimit.textField.filters = arrayOf(MinMaxDoubleInputFilter(min = 0.0, max = state.maxValue))
+                editFpsLimit.setText(
+                    text = state.value.toNaturalDisplayString(),
+                    type = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL,
+                )
+            } else {
+                editFpsLimit.textField.filters = emptyArray<InputFilter>()
+                editFpsLimit.setText(context.getString(R.string.field_scenario_fps_limit_disable_rate))
+            }
+
+            fpsTimeUnitField.textLayout.isEnabled = state.isEnabled
+            fpsTimeUnitField.setSelectedItem(state.unit)
         }
     }
 
-    private fun updateKeepScreenOn(isEnabled: Boolean) {
-        viewBinding.fieldKeepScreenOn.apply {
-            setChecked(isEnabled)
-            setDescription(if (isEnabled) 1 else 0)
-        }
-    }
-
-    private fun updateQuality(quality: UiDetectionQuality) {
+    private fun updateQuality(quality: DetectionQualityUiState) {
         viewBinding.apply {
             textQualityValue.text = quality.displayText
 
             val isNotInitialized = seekbarResolution.value == 0f
             seekbarResolution.value = quality.qualityValue
 
-            if (isNotInitialized) {
+            if (isNotInitialized && quality.min < quality.max) {
                 seekbarResolution.valueFrom = quality.min
                 seekbarResolution.valueTo = quality.max
             }

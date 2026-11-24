@@ -19,20 +19,24 @@ package com.buzbuz.smartautoclicker.core.processing.data.processor.state
 import android.content.Context
 
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListener
 
 internal class ProcessingState(
-    imageEvents: List<ImageEvent>,
+    screenEvents: List<ScreenEvent>,
     triggerEvents: List<TriggerEvent>,
+    counters: List<Counter>,
     private val progressListener: SmartProcessingListener?,
-    private val eventsState: EventsState = EventsState(imageEvents, triggerEvents),
+    private val eventsState: EventsState = EventsState(screenEvents, triggerEvents),
     private val broadcastsState: BroadcastsState = BroadcastsState(triggerEvents),
-    private val countersState: CountersState = CountersState(imageEvents, triggerEvents, progressListener),
+    private val countersState: CountersState = CountersState(counters, progressListener),
     private val timersState: TimersState = TimersState(triggerEvents),
-) : IBroadcastsState by broadcastsState, ICountersState by countersState, ITimersState by timersState, IEventsState by eventsState {
+    private val cooldownState: CooldownsState = CooldownsState(),
+) : IBroadcastsState by broadcastsState, ICountersState by countersState, ITimersState by timersState,
+    IEventsState by eventsState, ICooldownsState by cooldownState {
 
     init {
         eventsState.setEventStateListener(object : EventStateListener {
@@ -68,6 +72,7 @@ internal class ProcessingState(
             if (condition is TriggerCondition.OnTimerReached) timersState.setTimerToDisabled(condition.getValidId())
         }
 
+        cooldownState.removeCooldown(event)
         progressListener?.onEventStateChanged(event = event, newValue = false)
     }
 }

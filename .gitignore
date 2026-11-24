@@ -50,6 +50,10 @@ captures/
 # Comment next line if keeping position of elements in Navigation Editor is relevant for you
 .idea/navEditor.xml
 
+# AndroidStudio
+*.salive
+.kotlin/
+
 # Keystore files
 # Uncomment the following lines if you do not want to check your keystore files in.
 #*.jks
@@ -60,7 +64,7 @@ captures/
 .cxx/
 
 # Google Services (e.g. APIs or Firebase)
-# google-services.json
+google-services.json
 
 # Freeline
 freeline.py
@@ -83,3 +87,12 @@ lint/generated/
 lint/outputs/
 lint/tmp/
 # lint/reports/
+
+# Python
+scripts/**/*.pyc
+**/__pycache__/
+
+# Root directory local archives and Windows build scripts (not tracked)
+/*.zip
+/*.bat
+/*.ps1

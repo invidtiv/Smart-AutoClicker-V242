@@ -21,8 +21,9 @@ import android.graphics.Point
 
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.processing.data.processor.ConditionsResults
@@ -31,12 +32,13 @@ import com.buzbuz.smartautoclicker.core.processing.domain.model.ProcessedConditi
 
 internal data class TestScenario(
     val scenario: Scenario,
-    val imageEvents: List<ImageEvent>,
+    val screenEvents: List<ScreenEvent>,
     val triggerEvents: List<TriggerEvent>,
+    val counters: List<Counter> = emptyList(),
 )
 
 internal data class TestImageCondition(
-    val imageCondition: ImageCondition,
+    val imageCondition: ScreenCondition.Image,
     val mockedBitmap: Bitmap,
 )
 
@@ -45,12 +47,13 @@ internal data class TestEventToggle(
     val toggleType: ToggleEvent.ToggleType,
 )
 
-internal fun TestImageCondition.expectedResult(detected: Boolean) = ProcessedConditionResult.Image(
+internal fun TestImageCondition.expectedResult(detected: Boolean) = ProcessedConditionResult.Screen(
     isFulfilled = detected == imageCondition.shouldBeDetected,
     haveBeenDetected = detected,
     condition = imageCondition,
     position = Point(0, 0),
     confidenceRate = 0.0,
+    size = Point(0, 0),
 )
 
 internal fun TriggerEvent.expectedResult(detected: Boolean): List<ProcessedConditionResult.Trigger> =

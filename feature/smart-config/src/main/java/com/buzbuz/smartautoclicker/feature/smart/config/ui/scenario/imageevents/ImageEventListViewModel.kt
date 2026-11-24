@@ -21,12 +21,13 @@ import android.view.View
 
 import androidx.lifecycle.ViewModel
 
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
-import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewType
-import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewsManager
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredViewType
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.MonitoredViewsManager
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.UiImageEvent
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.toUiImageEvent
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.copy.availability.IsScreenEventCopyAvailableUseCase
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.event.UiImageEvent
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.event.toUiImageEvent
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
@@ -34,12 +35,13 @@ import kotlinx.coroutines.flow.mapNotNull
 import javax.inject.Inject
 
 class ImageEventListViewModel @Inject constructor(
+    isScreenEventCopyAvailableUseCase: IsScreenEventCopyAvailableUseCase,
     private val editionRepository: EditionRepository,
     private val monitoredViewsManager: MonitoredViewsManager,
 ) : ViewModel() {
 
     /** Currently configured events. */
-    val eventsItems = editionRepository.editionState.editedImageEventsState
+    val eventsItems = editionRepository.editionState.editedScreenEventsState
         .mapNotNull { imageEventsState ->
             imageEventsState.value?.map { imageEvent ->
                 imageEvent.toUiImageEvent(inError = !imageEvent.isComplete())
@@ -47,19 +49,17 @@ class ImageEventListViewModel @Inject constructor(
         }
 
     /** Tells if the copy button should be visible or not. */
-    val copyButtonIsVisible: Flow<Boolean> = editionRepository.editionState.canCopyImageEvents
+    val copyButtonIsVisible: Flow<Boolean> = isScreenEventCopyAvailableUseCase()
 
     /**
      * Creates a new event item.
      * @param context the Android context.
      * @return the new event item.
      */
-    fun createNewEvent(context: Context, event: ImageEvent? = null): ImageEvent = with(editionRepository.editedItemsBuilder) {
-        if (event == null) createNewImageEvent(context)
-        else createNewImageEventFrom(event)
-    }
+    fun createNewEvent(context: Context): ScreenEvent =
+        editionRepository.editedItemsBuilder.createNewImageEvent(context)
 
-    fun startEventEdition(event: ImageEvent) = editionRepository.startEventEdition(event)
+    fun startEventEdition(event: ScreenEvent) = editionRepository.startEventEdition(event)
 
     /** Add or update an event. If the event id is unset, it will be added. If not, updated. */
     fun saveEventEdition() = editionRepository.upsertEditedEvent()
@@ -76,11 +76,32 @@ class ImageEventListViewModel @Inject constructor(
             uiEvents.map { it.event }
         )
 
-    fun monitorFirstEventView(view: View) {
-        monitoredViewsManager.attach(MonitoredViewType.SCENARIO_DIALOG_ITEM_FIRST_EVENT, view)
+    fun monitorEventView(index: Int, view: View) {
+        val type = when (index) {
+            0 -> MonitoredViewType.SCENARIO_DIALOG_ITEM_FIRST_EVENT
+            1 -> MonitoredViewType.SCENARIO_DIALOG_ITEM_SECOND_EVENT
+            2 -> MonitoredViewType.SCENARIO_DIALOG_ITEM_THIRD_EVENT
+            3 -> MonitoredViewType.SCENARIO_DIALOG_ITEM_FOURTH_EVENT
+            else -> return
+        }
+        monitoredViewsManager.attach(type, view)
+    }
+
+    fun stopEventViewMonitoring(index: Int) {
+        val type = when (index) {
+            0 -> MonitoredViewType.SCENARIO_DIALOG_ITEM_FIRST_EVENT
+            1 -> MonitoredViewType.SCENARIO_DIALOG_ITEM_SECOND_EVENT
+            2 -> MonitoredViewType.SCENARIO_DIALOG_ITEM_THIRD_EVENT
+            3 -> MonitoredViewType.SCENARIO_DIALOG_ITEM_FOURTH_EVENT
+            else -> return
+        }
+        monitoredViewsManager.detach(type)
     }
 
     fun stopViewMonitoring() {
         monitoredViewsManager.detach(MonitoredViewType.SCENARIO_DIALOG_ITEM_FIRST_EVENT)
+        monitoredViewsManager.detach(MonitoredViewType.SCENARIO_DIALOG_ITEM_SECOND_EVENT)
+        monitoredViewsManager.detach(MonitoredViewType.SCENARIO_DIALOG_ITEM_THIRD_EVENT)
+        monitoredViewsManager.detach(MonitoredViewType.SCENARIO_DIALOG_ITEM_FOURTH_EVENT)
     }
 }

@@ -30,12 +30,13 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.lists.updateState
 import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.OverlayDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.R
-import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogBaseSelectionBinding
+import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogBaseListBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 import kotlinx.coroutines.launch
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
 
 /**
  * [OverlayDialog] implementation for displaying a list of Android activities.
@@ -46,19 +47,21 @@ class ComponentSelectionDialog(
     private val onApplicationSelected: (ComponentName) -> Unit,
 ) : OverlayDialog(R.style.ScenarioConfigTheme) {
 
+    override fun tutorialMonitoringTag(): String = MonitoredOverlayType.COMPONENT_SELECTION.name
+
     /** The view model for this dialog. */
     private val viewModel: ComponentSelectionModel by viewModels(
         entryPoint = ScenarioConfigViewModelsEntryPoint::class.java,
         creator = { componentSelectionViewModel() },
     )
     /** ViewBinding containing the views for this dialog. */
-    private lateinit var viewBinding: DialogBaseSelectionBinding
+    private lateinit var viewBinding: DialogBaseListBinding
 
     /** Handle the binding between the application list and the views displaying them. */
     private lateinit var activitiesAdapter: ComponentSelectionAdapter
 
     override fun onCreateView(): ViewGroup {
-        viewBinding = DialogBaseSelectionBinding.inflate(LayoutInflater.from(context)).apply {
+        viewBinding = DialogBaseListBinding.inflate(LayoutInflater.from(context)).apply {
             layoutTopBar.apply {
                 dialogTitle.setText(R.string.dialog_title_intent_component_name)
                 buttonDismiss.setDebouncedOnClickListener { back() }

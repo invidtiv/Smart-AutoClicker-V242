@@ -18,22 +18,25 @@ package com.buzbuz.smartautoclicker.feature.smart.config.domain
 
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.base.interfaces.sortedByPriority
-import com.buzbuz.smartautoclicker.core.domain.IRepository
 import com.buzbuz.smartautoclicker.core.domain.model.OR
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
+import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
 import com.buzbuz.smartautoclicker.core.domain.model.action.toggleevent.EventToggle
 import com.buzbuz.smartautoclicker.core.domain.model.action.intent.IntentExtra
 import com.buzbuz.smartautoclicker.core.domain.model.condition.Condition
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
+import com.buzbuz.smartautoclicker.core.domain.model.counter.CounterOperationValue
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
+import com.buzbuz.smartautoclicker.feature.smart.config.data.ScenarioEditor
 import com.buzbuz.smartautoclicker.feature.smart.config.data.events.EventsEditor
-import com.buzbuz.smartautoclicker.feature.smart.config.data.events.ImageEventsEditor
+import com.buzbuz.smartautoclicker.feature.smart.config.data.events.ScreenEventsEditor
 import com.buzbuz.smartautoclicker.feature.smart.config.data.events.TriggerEventsEditor
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.model.EditedElementState
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.model.EditedListState
@@ -44,29 +47,31 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class EditionState internal constructor(
-    repository: IRepository,
-    private val editor: com.buzbuz.smartautoclicker.feature.smart.config.data.ScenarioEditor,
+    private val editor: ScenarioEditor,
 ) : IEditionState {
 
     override val scenarioCompleteState: Flow<EditedElementState<EditedScenarioState>> =
         combine(
             editor.editedScenarioState,
-            editor.editedImageEventListState,
+            editor.editedScreenEventListState,
             editor.editedTriggerEventListState,
-        ) { scenario, imageEvents, triggerEvents ->
+            editor.editedCountersListState,
+        ) { scenario, imageEvents, triggerEvents, counters ->
 
-            if (scenario.value == null || imageEvents.value == null || triggerEvents.value == null)
+            if (scenario.value == null || imageEvents.value == null || triggerEvents.value == null || counters.value == null)
                 return@combine EditedElementState(value = null, hasChanged = false, canBeSaved = false)
 
             EditedElementState(
                 value = EditedScenarioState(scenario.value, imageEvents.value, triggerEvents.value),
-                hasChanged = scenario.hasChanged || imageEvents.hasChanged || triggerEvents.hasChanged,
-                canBeSaved = scenario.canBeSaved && imageEvents.canBeSaved && triggerEvents.canBeSaved
+                hasChanged = scenario.hasChanged || imageEvents.hasChanged || triggerEvents.hasChanged || counters.hasChanged,
+                canBeSaved = scenario.canBeSaved && imageEvents.canBeSaved && triggerEvents.canBeSaved && counters.canBeSaved
                         && (imageEvents.value.isNotEmpty() || triggerEvents.value.isNotEmpty()),
             )
         }
@@ -74,21 +79,27 @@ internal class EditionState internal constructor(
     override val scenarioState: Flow<EditedElementState<Scenario>> =
         editor.editedScenarioState
 
-    override val editedImageEventsState: Flow<EditedListState<ImageEvent>> =
-        editor.editedImageEventListState.map { listState ->
+    override val editedScreenEventsState: Flow<EditedListState<ScreenEvent>> =
+        editor.editedScreenEventListState.map { listState ->
             listState.copy(value = listState.value?.sortedByPriority()?.toList() ?: emptyList())
         }
 
     override val editedTriggerEventsState: Flow<EditedListState<TriggerEvent>> =
         editor.editedTriggerEventListState
 
-    override val editedImageEventState: Flow<EditedElementState<ImageEvent>> =
-        editor.editedImageEventState
+    override val allEditedCountersFlow: Flow<List<Counter>> =
+        editor.allEditedCounters.filterNotNull()
+
+    override val editedCountersState: Flow<EditedListState<Counter>> =
+        editor.editedCountersListState
+
+    override val editedScreenEventState: Flow<EditedElementState<ScreenEvent>> =
+        editor.editedScreenEventState
 
     override val editedTriggerEventState: Flow<EditedElementState<TriggerEvent>> =
         editor.editedTriggerEventState
 
-    override val allEditedEvents : Flow<List<Event>> =
+    override val allEditedEventsFlow : Flow<List<Event>> =
         editor.allEditedEvents
 
     override val editedEventState: Flow<EditedElementState<Event>> =
@@ -101,22 +112,29 @@ internal class EditionState internal constructor(
             eventEditor?.conditionsEditor?.listState ?: emptyFlow()
         }
 
-    override val editedEventImageConditionsState: Flow<EditedListState<ImageCondition>> =
+    override val editedEventScreenConditionsState: Flow<EditedListState<ScreenCondition>> =
         editor.currentEventEditor.flatMapLatest { eventEditor ->
             eventEditor ?: return@flatMapLatest emptyFlow()
             val editor = (eventEditor as EventsEditor<*, *>)
 
-            if (editor is ImageEventsEditor)
+            if (editor is ScreenEventsEditor)
                 editor.conditionsEditor.listState
-            else emptyFlow()
+            else flowOf(
+                EditedListState(
+                    value = emptyList(),
+                    itemValidity = emptyList(),
+                    hasChanged = false,
+                    canBeSaved = true,
+                )
+            )
         }
 
-    override val editedImageConditionState: Flow<EditedElementState<ImageCondition>> =
+    override val editedScreenConditionState: Flow<EditedElementState<ScreenCondition>> =
         editor.currentEventEditor.flatMapLatest { eventEditor ->
             eventEditor ?: return@flatMapLatest emptyFlow()
             val editor = (eventEditor as EventsEditor<*, *>)
 
-            if (editor is ImageEventsEditor)
+            if (editor is ScreenEventsEditor)
                 editor.conditionsEditor.editedItemState
             else emptyFlow()
         }
@@ -166,66 +184,20 @@ internal class EditionState internal constructor(
             eventEditor?.actionsEditor?.eventToggleEditor?.listState  ?: emptyFlow()
         }
 
-    override val imageEventsForCopy: Flow<List<ImageEvent>> =
-        combine(editedImageEventsState, repository.allImageEvents) { allEditedEvents, dbEvents ->
-            buildList {
-                val scenarioEvents = allEditedEvents.value?.getEditedImageEventsForCopy() ?: emptyList()
-                addAll(scenarioEvents)
-                addAll(dbEvents.filterForImageEventCopy(scenarioEvents))
-            }
-        }
-
-    override val triggerEventsForCopy: Flow<List<TriggerEvent>> =
-        combine(editedTriggerEventsState, repository.allTriggerEvents) { allEditedEvents, dbEvents ->
-            buildList {
-                val scenarioEvents = allEditedEvents.value?.getEditedTriggerEventsForCopy() ?: emptyList()
-                addAll(scenarioEvents)
-                addAll(dbEvents.filterForTriggerEventCopy(scenarioEvents))
-            }
-        }
-
-    override val conditionsForCopy: Flow<List<Condition>> =
-        combine(editor.editedEvent, allEditedEvents, repository.allConditions) { editedEvent, allEditedEvents, dbConditions ->
-            if (editedEvent == null) return@combine emptyList<Condition>()
-            buildList {
-                val editedConditions = allEditedEvents.getEditedConditionsForCopy(editedEvent)
-                addAll(editedConditions)
-                addAll(dbConditions.filterConditionsForCopy(editedEvent, editedConditions))
-            }.distinctBy { item -> item.hashCodeNoIds() }
-        }
-
-    override val actionsForCopy: Flow<List<Action>> =
-        combine(editor.editedEvent, allEditedEvents, repository.allActions) { editedEvent, allEditedEvents, dbActions ->
-            buildList {
-                editedEvent ?: return@buildList
-                val editedActions = allEditedEvents.getEditedActionsForCopy(editedEvent)
-                addAll(editedActions)
-                addAll(dbActions.filterActionsForCopy(editedEvent, editedActions))
-            }.distinctBy { item -> item.hashCodeNoIds() }
-        }
-
-    override val canCopyImageEvents: Flow<Boolean> =
-        imageEventsForCopy.map { it.isNotEmpty() }
-
-    override val canCopyTriggerEvents: Flow<Boolean> =
-        triggerEventsForCopy.map { it.isNotEmpty() }
-
-    override val canCopyConditions: Flow<Boolean> =
-        conditionsForCopy.map { it.isNotEmpty() }
-
-    override val canCopyActions: Flow<Boolean> =
-        actionsForCopy.map { it.isNotEmpty() }
-
     override fun getScenario(): Scenario? =
         editor.editedScenario.value
+
+    override fun getAllEditedCounters(): List<Counter> =
+        editor.getAllEditedCounters()
+
+    override fun getCounter(name: String): Counter? =
+        editor.getCounter(name)
 
     override fun getAllEditedEvents(): List<Event> =
         editor.getAllEditedEvents()
 
-    @Suppress("UNCHECKED_CAST")
-
-    override fun <T : Event> getEditedEvent(): T? =
-        editor.currentEventEditor.value?.editedItem?.value as? T
+    override fun getEditedEvent(): Event? =
+        editor.currentEventEditor.value?.editedItem?.value
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : Action> getEditedEventActions(): List<T>? =
@@ -234,6 +206,13 @@ internal class EditionState internal constructor(
     @Suppress("UNCHECKED_CAST")
     override fun <T : Condition> getEditedEventConditions(): List<T>? =
         editor.currentEventEditor.value?.conditionsEditor?.editedList?.value as List<T>?
+
+    override fun getEditedEventScreenConditions(): List<ScreenCondition>? =
+        when (val eventEditor = editor.currentEventEditor.value) {
+            null -> null
+            is ScreenEventsEditor -> eventEditor.conditionsEditor.editedList.value
+            else -> emptyList()
+        }
 
     @Suppress("UNCHECKED_CAST")
 
@@ -258,7 +237,7 @@ internal class EditionState internal constructor(
         getAllEditedEvents().find { eventId == it.id } != null
 
     override fun isEditedEventReferencedByAction(): Boolean {
-        val event = getEditedEvent<Event>() ?: return false
+        val event = getEditedEvent() ?: return false
         val scenarioEvents = getAllEditedEvents()
 
         return scenarioEvents.find { scenarioEvent ->
@@ -270,15 +249,20 @@ internal class EditionState internal constructor(
         } != null
     }
 
-    override fun isEditedConditionReferencedByClick(): Boolean {
-        val event = getEditedEvent<Event>() ?: return false
-        if (event.conditionOperator == OR) return false
-
+    override fun isEditedConditionReferencedByAction(): Boolean {
+        val event = getEditedEvent() ?: return false
         val condition = getEditedCondition<Condition>() ?: return false
         val actions = editor.currentEventEditor.value?.actionsEditor?.editedList?.value ?: return false
 
-        return actions.find { action ->
-            action is Click && action.clickOnConditionId == condition.id
-        } != null
+        return actions.any { action ->
+            when (action) {
+                is Click -> event.conditionOperator != OR && action.getClickOnConditionId() == condition.id
+                is ChangeCounter -> {
+                    val value = action.operationValue
+                    value is CounterOperationValue.Condition && value.conditionId == condition.id
+                }
+                else -> false
+            }
+        }
     }
 }

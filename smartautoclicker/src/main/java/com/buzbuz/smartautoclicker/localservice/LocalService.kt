@@ -23,20 +23,23 @@ import android.media.projection.MediaProjectionManager
 import android.view.KeyEvent
 
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
+import com.buzbuz.smartautoclicker.core.common.accessibility.domain.LocalAccessibilityService
 import com.buzbuz.smartautoclicker.core.common.overlays.manager.OverlayManager
+import com.buzbuz.smartautoclicker.core.common.navigation.getRevenueNavigator
+import com.buzbuz.smartautoclicker.core.common.revenue.domain.IRevenueRepository
+import com.buzbuz.smartautoclicker.core.common.revenue.domain.model.UserBillingState
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.TutorialRepository
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbScenario
 import com.buzbuz.smartautoclicker.core.dumb.engine.DumbEngine
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
-import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
+import com.buzbuz.smartautoclicker.core.settings.domain.SettingsRepository
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.MainMenu
 import com.buzbuz.smartautoclicker.feature.dumb.config.ui.DumbMainMenu
 import com.buzbuz.smartautoclicker.feature.notifications.ServiceNotificationController
 import com.buzbuz.smartautoclicker.feature.notifications.ServiceNotificationListener
-import com.buzbuz.smartautoclicker.feature.revenue.IRevenueRepository
-import com.buzbuz.smartautoclicker.feature.revenue.UserBillingState
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +50,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 class LocalService(
     private val context: Context,
@@ -56,11 +61,12 @@ class LocalService(
     private val settingsRepository: SettingsRepository,
     private val smartProcessingRepository: SmartProcessingRepository,
     private val dumbEngine: DumbEngine,
+    private val tutorialRepository: TutorialRepository,
     private val revenueRepository: IRevenueRepository,
     private val debuggingRepository: DebuggingRepository,
     private val onStart: (scenarioId: Long, isSmart: Boolean, foregroundNotification: Notification?) -> Unit,
     private val onStop: () -> Unit,
-) : ILocalService {
+) : LocalAccessibilityService {
 
     /** Scope for this LocalService. */
     private val serviceScope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -80,7 +86,7 @@ class LocalService(
                 override fun onPause()= pause()
                 override fun onShow() = showMenu()
                 override fun onHide() = hideMenu()
-                override fun onStop() = stop()
+                override fun onStop() = stopScenario()
             }
         )
     }
@@ -95,16 +101,18 @@ class LocalService(
         combine(dumbEngine.isRunning, smartProcessingRepository.detectionState) { dumbIsRunning, smartState ->
             dumbIsRunning || smartState == DetectionState.DETECTING
         }.onEach { isRunning ->
-            notificationController.updateNotification(context, isRunning, !overlayManager.isStackHidden())
+            notificationController.updateNotification(context, isRunning, !overlayManager.isOverlayStackHidden())
         }.launchIn(serviceScope)
 
-        overlayManager.onVisibilityChangedListener = {
-            notificationController.updateNotification(
-                context,
-                dumbEngine.isRunning.value || smartProcessingRepository.isRunning(),
-                !overlayManager.isStackHidden()
-            )
-        }
+        overlayManager.isStackHidden
+            .onEach { isStackHidden ->
+                notificationController.updateNotification(
+                    context,
+                    dumbEngine.isRunning.value || smartProcessingRepository.isRunning(),
+                    !isStackHidden
+                )
+            }
+            .launchIn(serviceScope)
     }
 
     override fun startDumbScenario(dumbScenario: DumbScenario) {
@@ -113,13 +121,13 @@ class LocalService(
         onStart(dumbScenario.id.databaseId, false, null)
 
         startJob = serviceScope.launch {
-            delay(500)
+            delay(500.milliseconds)
 
             dumbEngine.init(dumbScenario)
 
             overlayManager.navigateTo(
                 context = context,
-                newOverlay = DumbMainMenu(dumbScenario.id) { stop() },
+                newOverlay = DumbMainMenu(dumbScenario.id) { stopScenario() },
             )
         }
     }
@@ -154,7 +162,7 @@ class LocalService(
         )
 
         startJob = serviceScope.launch {
-            val mainMenu = MainMenu { stop() }
+            val mainMenu = MainMenu { stopScenario() }
 
             smartProcessingRepository.apply {
                 setScenarioId(scenario.id, markAsUsed = true)
@@ -199,7 +207,7 @@ class LocalService(
         pause()
     }
 
-    override fun stop() {
+    override fun stopScenario() {
         if (!isStarted) return
         state = LocalServiceState(isStarted = false, isSmartLoaded = false)
 
@@ -228,7 +236,7 @@ class LocalService(
     private fun play() {
         serviceScope.launch {
             if (state.isSmartLoaded && !smartProcessingRepository.isRunning()) {
-                if (revenueRepository.userBillingState.value == UserBillingState.AD_REQUESTED) startPaywall()
+                if (shouldStartPaywall()) startPaywall()
                 else startSmartScenario()
             } else if (!state.isSmartLoaded && !dumbEngine.isRunning.value) {
                 dumbEngine.startDumbScenario()
@@ -245,16 +253,20 @@ class LocalService(
         }
     }
 
+    private fun shouldStartPaywall(): Boolean =
+        revenueRepository.userBillingState.value == UserBillingState.AD_REQUESTED &&
+                !tutorialRepository.isTutorialStarted()
+
     private fun startPaywall() {
-        revenueRepository.startPaywallUiFlow(context)
+        context.getRevenueNavigator().startPaywallActivity(context)
 
-        paywallResultJob = combine(revenueRepository.isBillingFlowInProgress, revenueRepository.userBillingState) { inProgress, state ->
-            if (inProgress) return@combine
-
-            if (state != UserBillingState.AD_REQUESTED) startSmartScenario()
-            paywallResultJob?.cancel()
-            paywallResultJob = null
-        }.launchIn(serviceScope)
+        paywallResultJob = revenueRepository.paywallFinished
+            .take(1)
+            .onEach {
+                if (revenueRepository.userBillingState.value != UserBillingState.AD_REQUESTED) startSmartScenario()
+                paywallResultJob = null
+            }
+            .launchIn(serviceScope)
     }
 
     private fun startSmartScenario() {

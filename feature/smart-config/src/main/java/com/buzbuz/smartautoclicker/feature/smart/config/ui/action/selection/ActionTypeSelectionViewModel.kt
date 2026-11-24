@@ -20,8 +20,8 @@ import android.view.View
 
 import androidx.lifecycle.ViewModel
 
-import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewsManager
-import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewType
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.MonitoredViewsManager
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredViewType
 import javax.inject.Inject
 
 class ActionTypeSelectionViewModel @Inject constructor(
@@ -32,7 +32,24 @@ class ActionTypeSelectionViewModel @Inject constructor(
         monitoredViewsManager.attach(MonitoredViewType.ACTION_TYPE_DIALOG_CLICK_ACTION, view)
     }
 
-    fun stopViewMonitoring() {
+    fun monitorCreateToggleEventView(view: View) {
+        monitoredViewsManager.attach(MonitoredViewType.ACTION_TYPE_DIALOG_TOGGLE_EVENT_ACTION, view)
+    }
+
+    fun monitorCreateCounterView(view: View) {
+        monitoredViewsManager.attach(MonitoredViewType.ACTION_TYPE_DIALOG_COUNTER_ACTION, view)
+    }
+
+
+    fun stopViewCreateClickMonitoring() {
         monitoredViewsManager.detach(MonitoredViewType.ACTION_TYPE_DIALOG_CLICK_ACTION)
+    }
+
+    fun stopViewToggleEventMonitoring() {
+        monitoredViewsManager.detach(MonitoredViewType.ACTION_TYPE_DIALOG_TOGGLE_EVENT_ACTION)
+    }
+
+    fun stopViewCounterMonitoring() {
+        monitoredViewsManager.detach(MonitoredViewType.ACTION_TYPE_DIALOG_COUNTER_ACTION)
     }
 }

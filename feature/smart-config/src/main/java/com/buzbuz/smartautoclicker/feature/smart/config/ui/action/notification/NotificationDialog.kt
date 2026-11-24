@@ -25,11 +25,11 @@ import android.view.ViewGroup
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.buzbuz.smartautoclicker.core.common.actions.text.appendCounterReference
 
 import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.OverlayDialog
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.setButtonEnabledState
-import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setError
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setLabel
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnTextChangedListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setText
@@ -43,17 +43,20 @@ import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogConfigActionNotificationBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.OnActionConfigCompleteListener
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.counter.CounterNameSelectionDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCloseWithoutSavingDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.starters.newNotificationSettingsStarterOverlay
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.selection.CounterSelectionDialog
 
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 import kotlinx.coroutines.launch
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
 
 class NotificationDialog(
     private val listener: OnActionConfigCompleteListener,
 ) : OverlayDialog(R.style.ScenarioConfigTheme) {
+
+    override fun tutorialMonitoringTag(): String = MonitoredOverlayType.NOTIFICATION.name
 
     /** The view model for this dialog. */
     private val viewModel: NotificationViewModel by viewModels(
@@ -87,26 +90,27 @@ class NotificationDialog(
             }
             hideSoftInputOnFocusLoss(fieldName.textField)
 
-            fieldDropdownMessageType.setItems(
-                label = context.getString(R.string.field_dropdown_notification_message_type_title),
-                items = notificationMessageTypeItems,
-                onItemSelected = viewModel::setNotificationMessageType,
-            )
-
-            fieldMessageText.apply {
-                setLabel(R.string.field_notification_message_text_label)
-                textField.filters = arrayOf<InputFilter>(InputFilter.LengthFilter(context.resources.getInteger(R.integer.name_max_length)))
-                setOnTextChangedListener { viewModel.setNotificationMessage(it.toString()) }
-            }
-
-            fieldMessageCounterName.apply {
+            fieldTextToWrite.apply {
                 setup(
-                    label = R.string.field_notification_message_counter_label,
-                    icon = R.drawable.ic_search,
+                    label = R.string.field_notification_message_text_label,
+                    icon = R.drawable.ic_append_counter,
                     disableInputWithCheckbox = false,
                 )
-                setOnCheckboxClickedListener { showCounterSelectionDialog() }
-                setOnTextChangedListener { viewModel.setNotificationMessageCounterName(it.toString()) }
+                textField.filters = arrayOf<InputFilter>(InputFilter.LengthFilter(300))
+                setOnTextChangedListener { text ->
+                    viewModel.setNotificationMessage(text.toString())
+                }
+                setOnCheckboxClickedListener {
+                    showCounterSelectionDialog { selectedCounter ->
+                        val textToWrite = textField.text.toString().appendCounterReference(
+                            counterName = selectedCounter,
+                            atIndex = textField.selectionEnd,
+                        )
+
+                        viewModel.setNotificationMessage(textToWrite)
+                        setTextValue(value = textToWrite, force = true)
+                    }
+                }
             }
 
             fieldDropdownChannelType.setItems(
@@ -133,11 +137,7 @@ class NotificationDialog(
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { viewModel.name.collect(viewBinding.fieldName::setText) }
-                launch { viewModel.nameError.collect(viewBinding.fieldName::setError)}
-                launch { viewModel.notificationMessage.collect(::updateMessageCard) }
-                launch { viewModel.importanceItem.collect(viewBinding.fieldDropdownChannelType::setSelectedItem) }
-                launch { viewModel.isValidAction.collect(::updateSaveButton) }
+                launch { viewModel.uiState.collect(::onUiStateUpdated) }
             }
         }
     }
@@ -165,46 +165,22 @@ class NotificationDialog(
         super.back()
     }
 
-    private fun updateSaveButton(isValidCondition: Boolean) {
-        viewBinding.layoutTopBar.setButtonEnabledState(DialogNavigationButton.SAVE, isValidCondition)
-    }
+    private fun onUiStateUpdated(uiState: NotificationDialogUiState?) {
+        uiState ?: return
 
-    private fun updateMessageCard(uiState: UiNotificationMessage) {
-        when (uiState.typeItem) {
-            NotificationMessageTypeItem.Text -> {
-                viewBinding.fieldMessageText.apply {
-                    if (root.visibility != View.GONE) return@apply
+        viewBinding.apply {
+            layoutTopBar.setButtonEnabledState(DialogNavigationButton.SAVE, uiState.canBeSaved)
 
-                    root.visibility = View.VISIBLE
-                    setText(uiState.messageContent)
-                }
-
-                viewBinding.fieldMessageCounterName.root.visibility = View.GONE
-            }
-
-            NotificationMessageTypeItem.Counter -> {
-                viewBinding.fieldMessageCounterName.apply {
-                    if (root.visibility != View.GONE) return@apply
-
-                    root.visibility = View.VISIBLE
-                    setTextValue(uiState.messageContent)
-                }
-
-                viewBinding.fieldMessageText.root.visibility = View.GONE
-            }
+            fieldName.setText(uiState.name)
+            fieldTextToWrite.setTextValue(uiState.message)
+            fieldDropdownChannelType.setSelectedItem(uiState.importance)
         }
-
-        viewBinding.fieldDropdownMessageType.setSelectedItem(uiState.typeItem)
     }
 
-
-    private fun showCounterSelectionDialog() {
+    private fun showCounterSelectionDialog(onSelected: (String) -> Unit) {
         overlayManager.navigateTo(
             context = context,
-            newOverlay = CounterNameSelectionDialog { counterName ->
-                viewModel.setNotificationMessageCounterName(counterName)
-                viewBinding.fieldMessageCounterName.setTextValue(counterName)
-            },
+            newOverlay = CounterSelectionDialog(onSelected),
             hideCurrent = true,
         )
     }

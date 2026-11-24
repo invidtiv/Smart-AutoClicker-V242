@@ -29,7 +29,7 @@ import androidx.recyclerview.widget.RecyclerView
 
 import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.OverlayDialog
-import com.buzbuz.smartautoclicker.core.common.overlays.dialog.implementation.MultiChoiceDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.selection.TriggerConditionTypeSelectionDialog
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.DialogNavigationButton
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.setButtonVisibility
@@ -38,18 +38,22 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.lists.updateState
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogTriggerConditionsBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiTriggerCondition
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.condition.UiTriggerCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.OnConditionConfigCompleteListener
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.copy.ConditionCopyDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.copy.condition.ConditionCopyDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.broadcast.BroadcastReceivedConditionDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.counter.CounterReachedConditionDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.timer.TimerReachedConditionDialog
 
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.coroutines.launch
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.selection.allTriggerConditionChoices
 
 
-class TriggerConditionListDialog() : OverlayDialog(R.style.ScenarioConfigTheme) {
+class TriggerConditionListDialog : OverlayDialog(R.style.ScenarioConfigTheme) {
+
+    override fun tutorialMonitoringTag(): String = MonitoredOverlayType.TRIGGER_CONDITION_LIST.name
 
     private val viewModel: TriggerConditionListViewModel by viewModels(
         entryPoint = ScenarioConfigViewModelsEntryPoint::class.java,
@@ -64,6 +68,9 @@ class TriggerConditionListDialog() : OverlayDialog(R.style.ScenarioConfigTheme) 
                 setButtonVisibility(DialogNavigationButton.SAVE, View.GONE)
                 setButtonVisibility(DialogNavigationButton.DELETE, View.GONE)
                 dialogTitle.setText(R.string.dialog_title_trigger_event)
+
+                setButtonVisibility(DialogNavigationButton.DISMISS, View.VISIBLE)
+                buttonDismiss.setIconResource(R.drawable.ic_back)
 
                 buttonDismiss.setDebouncedOnClickListener { back() }
             }
@@ -96,6 +103,19 @@ class TriggerConditionListDialog() : OverlayDialog(R.style.ScenarioConfigTheme) 
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.monitorViews(
+            createConditionButton = viewBinding.buttonNew,
+            closeButton = viewBinding.layoutTopBar.buttonDismiss,
+        )
+    }
+
+    override fun onPause() {
+        super.onPause()
+        viewModel.stopViewMonitoring()
+    }
+
     private fun updateCopyButton(visible: Boolean) {
         viewBinding.buttonCopy.visibility = if (visible) View.VISIBLE else View.GONE
     }
@@ -111,11 +131,9 @@ class TriggerConditionListDialog() : OverlayDialog(R.style.ScenarioConfigTheme) 
     private fun showTriggerConditionTypeSelectionDialog() {
         overlayManager.navigateTo(
             context = context,
-            newOverlay = MultiChoiceDialog(
-                theme = R.style.AppTheme,
-                dialogTitleText = R.string.dialog_title_trigger_condition_type,
+            newOverlay = TriggerConditionTypeSelectionDialog(
                 choices = allTriggerConditionChoices(),
-                onChoiceSelected = { choice ->
+                onChoiceSelectedListener = { choice ->
                     showTriggerConditionDialog(viewModel.createNewTriggerCondition(context, choice))
                 },
             ),
@@ -127,11 +145,13 @@ class TriggerConditionListDialog() : OverlayDialog(R.style.ScenarioConfigTheme) 
         overlayManager.navigateTo(
             context = context,
             newOverlay = ConditionCopyDialog(
-                onConditionSelected = { conditionSelected ->
-                    (conditionSelected as? TriggerCondition)?.let {
-                        showTriggerConditionDialog(viewModel.createNewTriggerConditionFromCopy(it))
+                onConditionsCopied = { conditionsSelected ->
+                    if (conditionsSelected.size != 1) return@ConditionCopyDialog
+                    (conditionsSelected[0] as? TriggerCondition)?.let { condition ->
+                        showTriggerConditionDialog(condition)
                     }
                 },
+                requestTriggerConditions = true,
             ),
         )
     }

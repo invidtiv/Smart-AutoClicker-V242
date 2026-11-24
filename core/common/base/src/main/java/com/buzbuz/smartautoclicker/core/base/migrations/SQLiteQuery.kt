@@ -46,28 +46,39 @@ class SQLiteQueryResult internal constructor(
 
     inner class Row internal constructor() {
 
-        fun getInt(columnName: String): Int = columnsNamesToInfo[columnName]?.second?.let(cursor::getInt)
-            ?: throw IllegalArgumentException("Can't get Int value, column $columnName doesn't exist")
+        fun getInt(columnName: String): Int = cursor.getInt(getColumnIndex(columnName))
 
-        fun getLong(columnName: String): Long = columnsNamesToInfo[columnName]?.second?.let(cursor::getLong)
-            ?: throw IllegalArgumentException("Can't get Long value, column $columnName doesn't exist")
+        fun getLong(columnName: String): Long = cursor.getLong(getColumnIndex(columnName))
 
-        fun getString(columnName: String): String = columnsNamesToInfo[columnName]?.second?.let(cursor::getString)
-            ?: throw IllegalArgumentException("Can't get String value, column $columnName doesn't exist")
+        fun getDouble(columnName: String): Double = cursor.getDouble(getColumnIndex(columnName))
 
-        fun getBoolean(columnName: String): Boolean = columnsNamesToInfo[columnName]?.second?.let { columnIndex ->
-            cursor.getInt(columnIndex) != 0
-        } ?: throw IllegalArgumentException("Can't get Boolean value, column $columnName doesn't exist")
+        fun getString(columnName: String): String? = cursor.getString(getColumnIndex(columnName))
 
-        inline fun <reified ColumnType : Any> getValue(column: SQLiteColumn<ColumnType>): ColumnType =
+        fun getBoolean(columnName: String): Boolean = cursor.getInt(getColumnIndex(columnName)) != 0
+
+        fun isNull(columnName: String): Boolean = cursor.isNull(getColumnIndex(columnName))
+
+        inline fun <reified ColumnType : Any> getValue(column: SQLiteColumn<ColumnType>): ColumnType? =
             when (column) {
-                is SQLiteColumn.Boolean -> getBoolean(column.name) as ColumnType
-                is SQLiteColumn.Text -> getString(column.name) as ColumnType
-                is SQLiteColumn.Int -> getInt(column.name) as ColumnType
+                is SQLiteColumn.Boolean -> getBoolean(column.name)
+                is SQLiteColumn.Text -> getString(column.name)
+                is SQLiteColumn.Int -> getInt(column.name)
                 is SQLiteColumn.PrimaryKey,
                 is SQLiteColumn.ForeignKey,
-                is SQLiteColumn.Long -> getLong(column.name) as ColumnType
-            }
+                is SQLiteColumn.Long -> getLong(column.name)
+                is SQLiteColumn.Double -> getDouble(column.name)
+            } as ColumnType?
+
+        /**
+         * [getValue] returns 0 for a null numeric column; use this instead when the column is nullable and the
+         * difference between null and 0 matters.
+         */
+        inline fun <reified ColumnType : Any> getNullableValue(column: SQLiteColumn<ColumnType>): ColumnType? =
+            if (isNull(column.name)) null else getValue(column)
+
+        private fun getColumnIndex(columnName: String): Int =
+            columnsNamesToInfo[columnName]?.second
+                ?: throw IllegalArgumentException("Can't get Int value, column $columnName doesn't exist")
     }
 }
 

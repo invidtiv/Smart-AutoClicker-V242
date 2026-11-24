@@ -20,8 +20,9 @@ import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteScenario
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.condition.Condition
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 
@@ -34,19 +35,27 @@ import kotlinx.coroutines.flow.Flow
  */
 interface IRepository {
 
-    /** Tells if we are using the tutorial data or not. */
-    val isTutorialModeEnabled: Flow<Boolean>
-
     /** The list of scenarios. */
     val scenarios: Flow<List<Scenario>>
     /** All image events from all scenarios.  */
-    val allImageEvents: Flow<List<ImageEvent>>
+    val allScreenEvents: Flow<List<ScreenEvent>>
     /** All trigger events from all scenarios. */
     val allTriggerEvents: Flow<List<TriggerEvent>>
     /** All conditions from all events. */
     val allConditions: Flow<List<Condition>>
     /** All actions from all events. */
     val allActions: Flow<List<Action>>
+
+    /** The total number of screen events */
+    val screenEventsCount: Flow<Int>
+    /** The total number of trigger events */
+    val triggerEventsCount: Flow<Int>
+    /** The total number of screen conditions. */
+    val screenConditionsCount: Flow<Int>
+    /** The total number of trigger conditions. */
+    val triggerConditionsCount: Flow<Int>
+    /** The total number of actions */
+    val actionsCount: Flow<Int>
 
     /** Tells if there is image conditions that uses the legacy image format. */
     val legacyConditionsCount: Flow<Int>
@@ -73,18 +82,18 @@ interface IRepository {
      *
      * @param scenarioId the identifier of scenario to copy.
      * @param copyName the name for the copy.
-     *
-     * @return the database id of the copy, or null if the copy has encountered an error.
+     * @param onCopyCompleted called when the copy operation is completed.
      */
-    suspend fun addScenarioCopy(scenarioId: Long, copyName: String): Long?
+    fun addScenarioCopy(scenarioId: Long, copyName: String, onCopyCompleted: (success: Boolean) -> Unit)
 
     /**
      * Update a scenario.
      *
      * @param scenario the scenario to update.
      * @param events the list of event for the scenario.
+     * @param counters the list of counters for the scenario.
      */
-    suspend fun updateScenario(scenario: Scenario, events: List<Event>): Boolean
+    suspend fun updateScenario(scenario: Scenario, events: List<Event>, counters: List<Counter>): Boolean
 
     /**
      * Delete a scenario.
@@ -140,7 +149,7 @@ interface IRepository {
      * @param scenarioId the identifier of the scenario.
      * @return the list of image events.
      */
-    suspend fun getImageEvents(scenarioId: Long): List<ImageEvent>
+    suspend fun getScreenEvents(scenarioId: Long): List<ScreenEvent>
 
     /**
      * Get the list of complete image events for a given scenario.
@@ -148,7 +157,7 @@ interface IRepository {
      * @param scenarioId the identifier of the scenario to ge the events from.
      * @return the list of image events, ordered by execution priority.
      */
-    fun getImageEventsFlow(scenarioId: Long): Flow<List<ImageEvent>>
+    fun getScreenEventsFlow(scenarioId: Long): Flow<List<ScreenEvent>>
 
     /**
      * Get the list of trigger events for a given scenario.
@@ -166,11 +175,37 @@ interface IRepository {
      */
     fun getTriggerEventsFlow(scenarioId: Long): Flow<List<TriggerEvent>>
 
-    fun startTutorialMode()
+    /**
+     * Get the list of counters for a given scenario.
+     *
+     * @param scenarioId the identifier of the scenario to ge the counters from.
+     * @return the list of counters.
+     */
+    suspend fun getCounters(scenarioId: Long): List<Counter>
 
-    fun stopTutorialMode()
-
-    fun isTutorialModeEnabled(): Boolean
+    /**
+     * Get the list of counters for a given scenario.
+     *
+     * @param scenarioId the identifier of the scenario to ge the counters from.
+     * @return the list of counters.
+     */
+    fun getCountersFlow(scenarioId: Long): Flow<List<Counter>>
 
     suspend fun migrateLegacyImageConditions(): Boolean
+
+    /**
+     * Get the name of a condition by its identifier.
+     *
+     * @param conditionId the identifier of the condition.
+     * @return the name of the condition, or null if not found.
+     */
+    suspend fun getConditionName(conditionId: Identifier): String?
+
+    /**
+     * Get the name of an event by its identifier.
+     *
+     * @param eventId the identifier of the event.
+     * @return the name of the event, or null if not found.
+     */
+    suspend fun getEventName(eventId: Identifier): String?
 }

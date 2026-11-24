@@ -21,14 +21,14 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live.DebugLiveEventConditionResult
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.usecase.GetDebugLiveDetectionResultUseCase
 import com.buzbuz.smartautoclicker.core.smart.debugging.utils.formatDebugConfidenceRate
-import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.ImageConditionResultUiState
+import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.ScreenConditionResultUiState
 import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.mapping.toConditionUiState
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TryImageConditionViewModel @Inject constructor(
@@ -53,17 +54,22 @@ class TryImageConditionViewModel @Inject constructor(
         .distinctUntilChanged()
 
     private val userThreshold: MutableStateFlow<Int> = MutableStateFlow(0)
+    private val useUserThreshold: MutableStateFlow<Boolean> = MutableStateFlow(true)
 
-    private val detectionResult: Flow<ImageConditionResultUiState?> = detectionResultUseCase()
+    private val detectionResult: Flow<ScreenConditionResultUiState?> = detectionResultUseCase(filterNotFulfilled = false)
         .combine(isPlaying) { results, playing -> if (playing) results else null }
         .map { results ->
             if (results == null || results.conditionsResults.isEmpty()) null
-            else (results.conditionsResults.first() as DebugLiveEventConditionResult.Image).toConditionUiState()
+            else (results.conditionsResults.first() as DebugLiveEventConditionResult.Screen).toConditionUiState()
         }
 
-    val displayResults: Flow<ImageConditionResultUiState?> =
-        combine(userThreshold, detectionResult) { userThreshold, result ->
-            result?.copy(positive = (1.0 - (userThreshold / 100.0)) < result.confidenceRate)
+    val displayResults: Flow<ScreenConditionResultUiState?> =
+        combine(userThreshold, useUserThreshold, detectionResult) { userThreshold, useUserThreshold, result ->
+            result?.copy(
+                positive =
+                    if (useUserThreshold) (1.0 - (userThreshold / 100.0)) < result.confidenceRate
+                    else result.positive
+            )
         }
 
     val thresholdText: Flow<String> =
@@ -76,12 +82,13 @@ class TryImageConditionViewModel @Inject constructor(
         }
     }
 
-    fun startTry(context: Context, scenario: Scenario, imageCondition: ImageCondition) {
+    fun startTry(context: Context, scenario: Scenario, screenCondition: ScreenCondition) {
         viewModelScope.launch {
-            userThreshold.value = imageCondition.threshold
+            useUserThreshold.value = screenCondition !is ScreenCondition.Number
+            userThreshold.value = screenCondition.threshold
 
-            delay(500)
-            smartProcessingRepository.tryImageCondition(context, scenario, imageCondition)
+            delay(500.milliseconds)
+            smartProcessingRepository.tryScreenCondition(context, scenario, screenCondition)
         }
     }
 

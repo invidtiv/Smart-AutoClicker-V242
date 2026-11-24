@@ -17,13 +17,19 @@
 <resources>
 
     <!-- Generic =================================================================================================== -->
-    <!-- Those values are shared between several dialogs due to their generic meaning, such as name -->
+    <!-- Those values are shared between several dialogs due to their generic meaning, such as name or formatting -->
 
     <string name="generic_name">Name</string>
     <string name="generic_select_the_position">Select the position</string>
     <string name="generic_config">Config</string>
     <string name="generic_counters">Counters</string>
     <string name="generic_modify">Modify</string>
+
+    <string name="generic_detection_area_title">Detection area</string>
+    <string name="generic_detection_area_desc_empty">You must define a detection area. Click here to define one</string>
+    <string name="generic_condition_threshold_title">Tolerated difference</string>
+
+    <string name="generic_area_desc" translatable="false">[%1$d - %2$d; %3$d - %4$d]</string>
 
 
     <!-- Scenario Items ============================================================================================ -->
@@ -49,17 +55,33 @@
     <string name="item_broadcast_received_desc">Fulfilled when a Broadcast is received</string>
     <string name="item_broadcast_received_details">%1$s received</string>
 
+    <string name="item_color_condition_title">On color detected</string>
+    <string name="item_color_condition_desc">Fulfilled when a color is visible somewhere on the screen</string>
+
+    <string name="item_image_condition_title">On image detected</string>
+    <string name="item_image_condition_desc">Fulfilled when an image is visible somewhere on the screen</string>
+
+    <string name="item_text_condition_title">On text detected</string>
+    <string name="item_text_condition_desc">Fulfilled when a text is visible somewhere on the screen</string>
+
+    <string name="item_number_condition_title">On number detected</string>
+    <string name="item_number_condition_desc">Fulfilled when a number is visible somewhere on the screen</string>
+
     <string name="item_copy_title">Copy</string>
     <string name="item_copy_desc">Copy an existing Action from any Scenarios</string>
 
     <string name="item_click_title">Click</string>
     <string name="item_click_desc">Click somewhere on the screen</string>
     <string name="item_click_details_on_condition">During %1$s on %2$s</string>
+    <string name="item_click_details_on_condition_unknown">During %1$s on detected condition</string>
     <string name="item_click_details_at_position">During %1$s</string>
 
-    <string name="item_swipe_title">Swipe</string>
-    <string name="item_swipe_desc">Swipe from a position on the screen to another</string>
-    <string name="item_swipe_details">During %1$s</string>
+    <string name="item_gesture_title">Gesture</string>
+    <string name="item_gesture_desc">Execute a complex gesture on the screen</string>
+    <plurals name="item_gesture_details">
+        <item quantity="one">With %1$d finger during %2$s</item>
+        <item quantity="other">With %1$d fingers during %2$s</item>
+    </plurals>
 
     <string name="item_pause_title">Wait</string>
     <string name="item_pause_desc">Pause the detection execution</string>
@@ -67,7 +89,6 @@
 
     <string name="item_change_counter_title">Change counter</string>
     <string name="item_change_counter_desc">Change a value to verify it later</string>
-    <string name="item_change_counter_details">%1$s %2$s %3$s</string>
     <string name="item_change_counter_details_error">Counter is invalid</string>
 
     <string name="item_toggle_event_title">Change event state</string>
@@ -87,7 +108,6 @@
     <string name="item_notification_title">Notification</string>
     <string name="item_notification_desc">Send a notification to your device</string>
     <string name="item_notification_details_text">Send \"%1$s\"</string>
-    <string name="item_notification_details_counter">Send %1$s value</string>
 
     <string name="item_system_action_title">System action</string>
     <string name="item_system_action_desc">Use an Android system action (back, home or recent apps)</string>
@@ -109,11 +129,13 @@
     <string name="search_view_hint_action_copy">Search by action name</string>
     <string name="search_view_hint_condition_copy">Search by condition name</string>
 
-    <string name="list_header_copy_conditions_this">Conditions from this event</string>
-    <string name="list_header_copy_conditions_all">Conditions from all events</string>
+    <string name="list_header_copy_conditions_this">Conditions from this Event</string>
+    <string name="list_header_copy_conditions_this_scenario">Conditions from this Scenario</string>
+    <string name="list_header_copy_conditions_all">Conditions from all Scenarios</string>
 
-    <string name="list_header_copy_action_this">Actions from this event</string>
-    <string name="list_header_copy_action_all">Actions from other events</string>
+    <string name="list_header_copy_action_this">Actions from this Event</string>
+    <string name="list_header_copy_action_this_scenario">Actions from this Scenario</string>
+    <string name="list_header_copy_action_all">Actions from all Scenarios</string>
 
     <string name="list_header_copy_event_this">Events from this scenario</string>
     <string name="list_header_copy_event_all">Events from all scenarios</string>
@@ -136,22 +158,38 @@
     <string name="field_scenario_keep_screen_on_enabled">Keep the device screen on while detecting.</string>
     <string name="field_scenario_keep_screen_on_disabled">Use the normal device screen behaviour.</string>
 
+    <string name="field_scenario_fps_limit_title">Execution limiter</string>
+    <string name="field_scenario_fps_limit_desc">Limit your scenario processing frequency to save battery. Detection will be slower.</string>
+    <string name="field_scenario_fps_rate_label">Executions</string>
+    <string name="field_scenario_fps_rate_unit_label">Per</string>
+    <string name="field_scenario_fps_dropdown_item_second">Second</string>
+    <string name="field_scenario_fps_dropdown_item_minute">Minute</string>
+
+    <string name="field_scenario_fps_limit_disable_rate" translatable="false">∞</string>
     <string name="field_scenario_quality_title">Detection resolution</string>
     <string name="field_scenario_quality_description">To achieve faster detection, Klick\'r is downscaling the images before detecting.\n\nIf you increase the resolution, the detection will be slower, but more accurate. If you decrease the resolution, the detection will be faster, but less accurate. Find the good ratio between the detection resolution and the conditions thresholds to get the best of your scenarios!</string>
     <string name="field_scenario_quality_resolution" translatable="false">%1$d x %2$d</string>
 
+    <string name="field_counters_title">Counters</string>
+    <string name="field_counters_desc_empty">No counters defined</string>
+    <string name="field_counters_desc">%1$d counters defined</string>
 
     <string name="field_show_debug_view_title">Show debug view</string>
     <string name="field_show_debug_view_desc">Display the events triggered while detecting.</string>
     <string name="item_title_debug_generate_report">Generate a report</string>
     <string name="item_desc_debug_generate_report">Capture your scenario behaviour while detecting to create a report.</string>
 
+    <string name="field_debug_view_settings_title">Debug view settings</string>
+    <string name="field_debug_view_settings_desc">Choose the information displayed in the debug view.</string>
+
+    <string name="dialog_title_debug_view_settings">Debug View</string>
+    <string name="field_debug_view_show_event_stats_title">Show event statistics</string>
+    <string name="field_debug_view_show_actions_title">Show event actions</string>
+    <string name="field_debug_view_show_held_finger_title">Show held finger</string>
+
     <string name="field_show_debug_report_title">Show report</string>
     <string name="field_show_debug_report_desc_available">Debug report is available</string>
     <string name="field_show_debug_report_desc_not_available">No debug report available</string>
-
-    <string name="field_tutorial_title">Tutorial</string>
-    <string name="field_tutorial_desc">Learn how to use Klick\'r</string>
 
 
     <!-- Dialog Event ============================================================================================== -->
@@ -159,6 +197,7 @@
     <string name="dialog_title_image_event">Screen Event</string>
     <string name="dialog_title_trigger_event">Trigger</string>
     <string name="dialog_title_action_type">Action type</string>
+    <string name="dialog_title_screen_condition_type">Condition type</string>
     <string name="dialog_title_trigger_condition_type">Trigger type</string>
 
     <string name="field_condition_selector_desc">%1$d conditions</string>
@@ -167,18 +206,23 @@
     <string name="message_empty_trigger_condition_list_title">No conditions !</string>
     <string name="message_empty_trigger_condition_list_desc">A condition is a custom criteria for starting an action.</string>
     <string name="message_empty_action_list_title">No actions !</string>
-    <string name="message_empty_action_list_desc">An action is an interaction (click, swipe…) with your phone triggered when the created conditions are fulfilled.</string>
+    <string name="message_empty_action_list_desc">An action is an interaction (click, gesture…) with your phone triggered when the created conditions are fulfilled.</string>
 
     <string name="menu_item_title_conditions">Conditions</string>
     <string name="menu_item_title_actions">Actions</string>
+    <string name="menu_item_title_state">State</string>
 
-    <string name="field_event_state_title">State</string>
+    <string name="field_event_state_title">Initial state</string>
     <string name="field_event_state_desc_enabled">This event will be interpreted normally when playing the scenario</string>
     <string name="field_event_state_desc_disabled">This event needs to be enabled by an action to be interpreted when playing the scenario</string>
 
     <string name="field_event_keep_detecting_title">Keep executing</string>
     <string name="field_event_keep_detecting_desc_enabled">When this Event is triggered, continue the execution from the next event on the list</string>
     <string name="field_event_keep_detecting_desc_disabled">When this Event is triggered, restart the execution from the first event on the list</string>
+
+    <string name="field_event_cooldown_title">Reloading</string>
+    <string name="field_event_cooldown_desc">Ignore this event for a given duration after being fulfilled.</string>
+    <string name="field_event_cooldown_edit_label">Duration</string>
 
     <string name="field_operator_title">Operator</string>
     <string name="field_operator_desc_or">Only one condition must be fulfilled to trigger the actions</string>
@@ -189,6 +233,12 @@
 
     <string name="brief_empty_actions">No Actions. You need at least one Action to create a valid Event</string>
     <string name="brief_empty_image_conditions">No Screen Condition. You need at least one Condition to create a valid Event</string>
+    <string name="brief_overlay_number_condition_format">%1$s %2$s</string><!-- Ex: "= Hello!"; "< 18" -->
+
+    <!-- Dialog Condition Color ==================================================================================== -->
+
+    <string name="overlay_pixel_selector_title">Select a pixel</string>
+    <string name="dialog_title_condition_color_config">Condition</string>
 
 
     <!-- Dialog Condition Image ==================================================================================== -->
@@ -207,18 +257,78 @@
     <string name="field_select_detection_area_title">Detection Area</string>
     <string name="field_select_detection_area_desc">In [%1$d, %2$d, %3$d, %4$d]</string>
 
-    <string name="field_title_condition_threshold">Tolerated difference</string>
+    <string name="toast_capture_failed">Screenshot failed, no frames were generated.</string>
+
+
+    <!-- Dialog Condition Text ==================================================================================== -->
+
+    <string name="field_text_to_detect_label">Text to detect</string>
+    <string name="field_text_detection_alphabet_title">Alphabet</string>
+
+
+    <!-- Dialog Condition Number ==================================================================================== -->
+
+    <string name="field_number_condition_number_format_label">Detection number format</string>
+    <string name="dropdown_item_number_format_auto">Auto-detect</string>
+    <string name="dropdown_item_number_format_auto_helper">Infers separators from the number structure</string>
+    <string name="dropdown_item_number_format_dot_decimal">Dot decimal</string>
+    <string name="dropdown_item_number_format_dot_decimal_helper">Dot is decimal separator (e.g. 1,234.56)</string>
+    <string name="dropdown_item_number_format_comma_decimal">Comma decimal</string>
+    <string name="dropdown_item_number_format_comma_decimal_helper">Comma is decimal separator (e.g. 1.234,56)</string>
+
+    <string name="field_number_condition_effect_title">Condition effect</string>
+    <!--Ex: The detected number must be greater than 10 -->
+    <string name="message_number_condition_static_value_desc">The detected number must be %1$s %2$s</string>
+    <!--Ex: The detected number must be greater than counter "My counter" value -->
+    <string name="message_number_condition_counter_value_desc">The detected number must be %1$s counter \"%2$s\" value</string>
+
+    <string name="comparison_operator_greater_or_equals_full">greater or equal to</string>
+    <string name="comparison_operator_greater_full">greater than</string>
+    <string name="comparison_operator_equals_full">equal to</string>
+    <string name="comparison_operator_lower_or_equals_full">lower or equal to</string>
+    <string name="comparison_operator_lower_full">lower than</string>
+
+
+    <!-- Dialog Alphabet selection ================================================================================= -->
+
+    <string name="item_alphabet_selection_header">In order to use text detection in your scenario, you need to download the relevant alphabet model.\n\nEach model can take up to 5MB.</string>
+    <string name="item_alphabet_required_header">In order to run this scenario, you need to download the following alphabet models.\n\nEach model can take up to 5MB.</string>
+
+    <string name="item_alphabet_name_arabic">Arabic</string>
+    <string name="item_alphabet_name_chinese_simplified">Chinese simplified</string>
+    <string name="item_alphabet_name_chinese_traditional">Chinese traditional</string>
+    <string name="item_alphabet_name_cyrillic">Cyrillic</string>
+    <string name="item_alphabet_name_devanagari">Devanagari</string>
+    <string name="item_alphabet_name_japanese">Japanese</string>
+    <string name="item_alphabet_name_kannada">Kannada</string>
+    <string name="item_alphabet_name_korean">Korean</string>
+    <string name="item_alphabet_name_latin">Latin</string>
+    <string name="item_alphabet_name_tamil">Tamil</string>
+    <string name="item_alphabet_name_telugu">Telugu</string>
+
+    <string name="item_alphabet_name_arabic_desc" translatable="false">أبج</string>
+    <string name="item_alphabet_name_chinese_simplified_desc" translatable="false">汉字</string>
+    <string name="item_alphabet_name_chinese_traditional_desc" translatable="false">漢字</string>
+    <string name="item_alphabet_name_cyrillic_desc" translatable="false">АБВ</string>
+    <string name="item_alphabet_name_devanagari_desc" translatable="false">अआइ</string>
+    <string name="item_alphabet_name_japanese_desc" translatable="false">あア日</string>
+    <string name="item_alphabet_name_kannada_desc" translatable="false">ಅಆಇ</string>
+    <string name="item_alphabet_name_korean_desc" translatable="false">가나다</string>
+    <string name="item_alphabet_name_latin_desc" translatable="false">ABC</string>
+    <string name="item_alphabet_name_tamil_desc" translatable="false">அஆஇ</string>
+    <string name="item_alphabet_name_telugu_desc" translatable="false">అఆఇ</string>
 
 
     <!-- Dialog Condition Counter Reached ========================================================================== -->
 
-    <string name="dialog_title_counter_reached">Counter value</string>
+    <string name="dialog_title_counter_reached">Counter value reached</string>
 
     <string name="field_counter_name_label">Counter name</string>
-
     <string name="field_counter_comparison_value_label">Value</string>
-
     <string name="dropdown_comparison_operator_label">Operator</string>
+
+    <string name="field_change_counter_check_effect_title">Condition effect</string>
+    <string name="field_change_counter_check_effect_desc">%1$s %2$s %3$s</string> <!-- Toto = Tata; Toto <= Tata... -->
 
     <!-- Dialog Condition Timer Reached ============================================================================ -->
 
@@ -250,23 +360,53 @@
     <string name="field_condition_selection_desc_and_operator_not_found">No condition selected</string>
 
     <string name="field_condition_selection_title_or_operator">Click on the first detected condition</string>
-    <string name="field_condition_selection_desc_or_operator">Event is set to "One Condition", you can\'t select a specific one</string>
+    <string name="field_condition_selection_desc_or_operator">Event\'s condition operator is set to \"OR\", click will happen on the first detected condition</string>
 
     <string name="field_click_position_desc">Click on %1$d, %2$d</string>
 
-    <string name="field_click_offset_title">Click offset</string>
+    <string name="field_click_offset_title">Offset</string>
     <string name="field_click_offset_desc_none">None</string>
-    <string name="field_click_offset_desc" translatable="false">X=%1$d Y=%2$d</string>
+    <string name="field_click_offset_desc" translatable="false">X=%1$s Y=%2$s</string>
     <string name="field_click_offset_x" translatable="false">X</string>
     <string name="field_click_offset_y" translatable="false">Y</string>
 
 
-    <!-- Dialog Action Swipe ======================================================================================= -->
+    <!-- Dialog Action Gesture ======================================================================================= -->
+    <!-- Smart specific keys for gesture. Base keys are shared with dumb, in core:ui module -->
 
-    <string name="dialog_title_swipe">Swipe</string>
+    <string name="item_desc_gesture_press_condition">Press on [%1$s]</string>
+    <string name="item_desc_gesture_press_condition_or">Press on first detected condition</string>
+    <string name="item_desc_gesture_press_condition_error">No condition to press on</string>
 
-    <string name="field_swipe_positions_title">Swipe positions</string>
-    <string name="field_swipe_positions_desc">Swipe from %1$d, %2$d to %3$d, %4$d</string>
+    <string name="item_desc_gesture_move_condition">Move on [%1$s]</string>
+    <string name="item_desc_gesture_move_condition_or">Move on first detected condition</string>
+    <string name="item_desc_gesture_move_condition_error">No condition to move on</string>
+
+    <string name="message_title_gesture_on_condition_and">Click on a condition</string>
+    <string name="message_desc_gesture_on_condition_and">%1$s</string>
+    <string name="message_title_gesture_on_condition_or">OR condition operator</string>
+    <string name="message_desc_gesture_on_condition_or">First detected condition position</string>
+    <string name="message_title_gesture_on_condition_error">No condition selected</string>
+    <string name="message_desc_gesture_on_condition_error">You need a condition to execute the gesture on</string>
+
+    <string name="button_title_condition_pick">Pick condition</string>
+    <string name="button_title_condition_remove">Remove condition</string>
+
+    <string name="field_gesture_release_when_title">When</string>
+    <string name="field_gesture_release_when_item_now">Now</string>
+    <string name="field_gesture_release_when_item_until_actions_end">Actions end</string>
+    <string name="field_gesture_release_when_item_once_unfulfilled">Event is unfulfilled</string>
+    <string name="field_gesture_release_when_item_for_duration">After a duration</string>
+    <string name="field_gesture_release_hold_duration_title">Hold duration (ms)</string>
+    <string name="field_gesture_release_desc_now">Release the finger immediately.</string>
+    <string name="field_gesture_release_desc_until_actions_end">Release the finger once all actions in this event have been executed. Same as \"Now\" if this action is the last in the list.</string>
+    <string name="field_gesture_release_desc_once_unfulfilled">Release the finger once this event is no longer fulfilled.</string>
+    <string name="field_gesture_release_desc_for_duration">Release the finger after %1$d ms.</string>
+    <string name="item_desc_gesture_release_now">Release immediately</string>
+    <string name="item_desc_gesture_release_until_actions_end">Release once actions end</string>
+    <string name="item_desc_gesture_release_once_unfulfilled">Release once event is unfulfilled</string>
+    <string name="item_desc_gesture_release_for_duration">Release after %1$d ms</string>
+    <string name="field_gesture_release_hold_behaviour">• Only one hold at a time is supported, starting another hold will release this one.\n• While a finger is holding, the related event will no longer be triggered until the held finger is released.\n• If you manually press the screen, the hold will be interrupted.\n• Maximum hold duration depends on your system and the current application being automated. Some systems allow infinite durations, some don\'t.</string>
 
 
     <!-- Dialog Action Pause ======================================================================================= -->
@@ -325,15 +465,37 @@
 
     <string name="dialog_title_change_counter">Change counter</string>
 
-    <string name="message_empty_counter_name_list_title">No counter defined</string>
-    <string name="message_empty_counter_name_list_desc">Counters are created with a Change Counter Action or a Counter Reached Condition</string>
-
     <string name="field_counter_operation_value_label">Value</string>
 
     <string name="dropdown_counter_operation_label">Operation</string>
     <string name="dropdown_counter_operation_item_add" translatable="false">+</string>
     <string name="dropdown_counter_operation_item_set" translatable="false">=</string>
     <string name="dropdown_counter_operation_item_minus" translatable="false">-</string>
+
+    <string name="field_change_counter_effect_title">Action effect</string>
+    <string name="field_change_counter_effect_desc_set">%1$s = %2$s</string> <!-- Toto = Tata -->
+    <string name="field_change_counter_effect_desc_operation">%1$s = %1$s %2$s %3$s</string> <!-- Toto = Toto + Tata -->
+
+    <string name="field_counter_operation_condition_value" translatable="false">%1$s (%2$s)</string> <!-- MyCondition (Left) -->
+    <string name="field_counter_operation_condition_selection_title_empty">No condition selected</string>
+    <string name="field_counter_operation_condition_selection_desc_empty">Click here to select a condition</string>
+    <string name="field_counter_operation_condition_selection_desc">If detected, its position on screen will be used as value</string>
+    <string name="field_counter_operation_condition_selection_title_none">No condition available</string>
+    <string name="field_counter_operation_condition_selection_desc_none">Create a screen condition that should be detected in this event to use its position</string>
+
+    <string name="dropdown_condition_position_type_label">Position</string>
+    <string name="dropdown_condition_position_type_item_left">Left</string>
+    <string name="dropdown_condition_position_type_item_left_desc">X coordinate of the left edge</string>
+    <string name="dropdown_condition_position_type_item_center_x">Center X</string>
+    <string name="dropdown_condition_position_type_item_center_x_desc">X coordinate of the center</string>
+    <string name="dropdown_condition_position_type_item_right">Right</string>
+    <string name="dropdown_condition_position_type_item_right_desc">X coordinate of the right edge</string>
+    <string name="dropdown_condition_position_type_item_top">Top</string>
+    <string name="dropdown_condition_position_type_item_top_desc">Y coordinate of the top edge</string>
+    <string name="dropdown_condition_position_type_item_center_y">Center Y</string>
+    <string name="dropdown_condition_position_type_item_center_y_desc">Y coordinate of the center</string>
+    <string name="dropdown_condition_position_type_item_bottom">Bottom</string>
+    <string name="dropdown_condition_position_type_item_bottom_desc">Y coordinate of the bottom edge</string>
 
 
     <!-- Dialogs Action ToggleEvent ================================================================================ -->
@@ -404,16 +566,59 @@
         don\'t support standard text writing, so always test your action first!</string>
 
 
+    <!-- Dialogs Counters ========================================================================================== -->
+
+    <string name="dialog_title_counters_config">Counters</string>
+
+    <string name="message_empty_counter_name_list_title">No counter defined</string>
+    <string name="message_empty_counter_name_list_desc">A Counter stores a numeric value that can be changed, verified or used in your Actions or Conditions</string>
+
+    <string name="item_counter_desc_collapsed_no_reference">This counter is unused. (%1$s)</string>
+    <string name="item_counter_desc_collapsed_referenced">This counter is referenced %1$d times. (%2$s)</string>
+    <string name="item_counter_desc_expanded_no_reference">This counter is unused.</string>
+    <string name="item_counter_desc_expanded_referenced">This counter is referenced %1$d times.</string>
+
+    <string name="field_label_counter_starting_value">Starting value</string>
+
+    <string name="button_text_counter_actions_references">%1$d write</string>
+    <string name="button_text_counter_actions_no_reference">Never changed</string>
+    <string name="button_text_counter_conditions_references">%1$d read</string>
+    <string name="button_text_counter_conditions_no_reference">Never read</string>
+
+    <string name="button_text_counter_delete">Delete counter</string>
+    <string name="button_text_counter_delete_and_replace">Replace and delete</string>
+    <string name="message_replace_by">Replace by …</string>
+
+    <string name="dialog_title_new_counter">New Counter</string>
+    <string name="field_new_counter_starting_value">Starting value</string>
+    <string name="field_counter_name_already_declared">This counter name already exists</string>
+
+    <string name="field_counter_selection_title_empty">No counter selected</string>
+    <string name="field_counter_selection_desc">Starting value: %1$s</string>
+    <string name="field_counter_selection_desc_empty">Click here to select a counter</string>
+
+
+    <!-- Dialogs copy fix ===================================================================================== -->
+
+    <string name="dialog_title_copy_fix">Resolve issues</string>
+
+    <string name="item_header_event_copy_fix">One or more items in this copy are referencing an unreachable item.\nClick on the problematic item to fix those issues.</string>
+
+    <string name="item_copy_fix_description_ok">Item is valid</string>
+    <string name="item_copy_fix_description_missing">Missing referenced item(s)</string>
+
+
     <!-- Dialogs warning/error ===================================================================================== -->
 
     <string name="warning_dialog_message_toggle_action_from_another_scenario">This event have one or more toggle event actions referencing an event from another scenario.\nYou will have to update their target events before saving your scenario.</string>
     <string name="warning_dialog_message_event_delete_associated_action">This event have one or more actions referencing it. Deleting this event will delete the associated actions as well.\nAre you sure ?</string>
     <string name="warning_dialog_message_condition_delete_associated_action">This condition have one or more actions referencing it. Deleting this condition will delete the associated actions as well.\nAre you sure ?</string>
     <string name="warning_dialog_message_close_without_saving">You have unsaved modifications, do you want to discard them?</string>
-
+    <string name="warning_dialog_message_delete">You are about to delete this item, are you sure ?</string>
 
     <string name="error_dialog_message_scenario_saving">Your scenario can\'t be saved due to an internal error.\nDo you want to modify it or cancel all your modifications ?</string>
     <string name="error_dialog_message_error_native_lib">Klick\'r is incorrectly installed and can\'t start the detection.\n\nIf you have installed it from a legitimate application store, please contact us on GitHub, as it will help us fix this issue.</string>
+    <string name="error_dialog_message_screen_capture_unsupported">Your device\'s screen can\'t be read by Klick\'r due to a driver limitation.\n\nUnfortunately this is a hardware restriction that can\'t be worked around. Please contact us on GitHub with your device model so we can track affected devices.</string>
 
 
     <!-- Content description ======================================================================================= -->

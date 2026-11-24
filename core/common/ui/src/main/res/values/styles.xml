@@ -73,7 +73,7 @@
         <item name="android:background">?attr/colorOutlineVariant</item>
     </style>
     <!-- Style for the secondary horizontal dividers. -->
-    <style name="AppTheme.Widget.Divider.Horizontal">
+    <style name="AppTheme.Widget.Divider.Horizontal" parent="Widget.MaterialComponents.MaterialDivider">
         <item name="android:layout_marginTop">@dimen/margin_vertical_default</item>
         <item name="android:layout_marginBottom">@dimen/margin_vertical_small</item>
         <item name="android:layout_marginStart">@dimen/margin_horizontal_default</item>
@@ -104,6 +104,8 @@
     <style name="AppTheme.Widget.CardOutlined" parent="@style/Widget.Material3.CardView.Outlined" />
     <!-- Style for the input text fields. -->
     <style name="AppTheme.Widget.InputText" parent="@style/Widget.Material3.TextInputLayout.OutlinedBox"/>
+    <!-- Style for the input text fields. -->
+    <style name="AppTheme.Widget.InputText.Dense" parent="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"/>
     <!-- Style for the filled input text fields. -->
     <style name="AppTheme.Widget.InputTextFilled" parent="@style/Widget.Material3.TextInputLayout.FilledBox"/>
     <!-- Style for the input dropdown fields.-->
@@ -130,6 +132,11 @@
     </style>
     <!-- Style for a filled tonal icon button -->
     <style name="AppTheme.Widget.IconButtonFilledTonal" parent="Widget.Material3.Button.IconButton.Filled.Tonal">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+    <!-- Style for a outlined icon button -->
+    <style name="AppTheme.Widget.IconButtonOutlined" parent="Widget.Material3.Button.IconButton.Outlined">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
     </style>
@@ -160,6 +167,21 @@
         <item name="backgroundTint">@color/selector_button_checkable_background</item>
         <item name="iconTint">@color/selector_button_checkable_tint</item>
     </style>
+    <!-- Style for segmented buttons with only icons -->
+    <style name="AppTheme.Widget.SegmentedIconButtonsCentered" parent="@style/Widget.Material3.Button.OutlinedButton">
+        <item name="iconPadding">4dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">12dp</item>
+        <item name="android:minWidth">24dp</item>
+        <item name="android:minHeight">32dp</item>
+        <item name="android:gravity">center</item>
+        <item name="iconGravity">textStart</item>
+        <item name="backgroundTint">@color/selector_button_checkable_background</item>
+        <item name="iconTint">@color/selector_button_checkable_tint</item>
+        <item name="android:textColor">@color/selector_button_checkable_tint</item>
+    </style>
     <!-- Style for segmented buttons with only text -->
     <style name="AppTheme.Widget.SegmentedTextButtons" parent="@style/Widget.Material3.Button.OutlinedButton">
         <item name="iconPadding">0dp</item>
@@ -173,7 +195,7 @@
         <item name="android:textColor">@color/selector_button_checkable_tint</item>
     </style>
     <!-- Style for the main floating action button. -->
-    <style name="AppTheme.Widget.Fab" parent="@style/Widget.Material3.CompoundButton.MaterialSwitch">
+    <style name="AppTheme.Widget.Fab" parent="@style/Widget.Material3.FloatingActionButton.Primary">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginStart">@dimen/margin_horizontal_default</item>
@@ -242,7 +264,7 @@
         <item name="android:scaleType">fitCenter</item>
     </style>
 
-    <!-- Style for the click/swipe position(s) overlay selector view. -->
+    <!-- Style for the click position overlay selector view. -->
     <style name="AppTheme.Overlay.PositionSelector">
         <item name="colorBackground">@color/overlayActionsBriefBackground</item>
         <item name="radius">@dimen/overlay_click_selector_radius</item>
@@ -337,6 +359,11 @@
     <!-- Text appearance for the secondary empty lists text. -->
     <style name="AppTheme.TextAppearance.EmptyTextSecondary" parent="@style/TextAppearance.Material3.BodyMedium">
         <item name="android:textStyle">italic</item>
+    </style>
+
+    <style name="AppTheme.TextAppearance.CardTitle.Event" parent="@style/TextAppearance.Material3.BodyLarge">
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/md_theme_light_onPrimary</item>
     </style>
 
     <!-- Text appearance for the overlays text. -->

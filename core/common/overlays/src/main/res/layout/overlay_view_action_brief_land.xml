@@ -23,7 +23,7 @@
     android:layout_height="match_parent"
     android:layout_gravity="bottom">
 
-    <com.buzbuz.smartautoclicker.core.ui.views.gesturerecord.GestureRecordView
+    <com.buzbuz.smartautoclicker.core.ui.views.gesture.record.GestureRecordView
         android:id="@+id/view_record"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -64,7 +64,7 @@
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toBottomOf="parent"
             android:text="@string/overlay_instructions_gesture_record"
-            tools:text="Recording gesture..." />
+            tools:text="Recording gesture…" />
 
         <ImageView
             android:id="@+id/icon_recording"

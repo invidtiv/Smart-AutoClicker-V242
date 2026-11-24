@@ -59,7 +59,7 @@ abstract class EventDao {
      */
     @Transaction
     @Query("SELECT * FROM $EVENT_TABLE WHERE type='IMAGE_EVENT' ORDER BY name")
-    abstract fun getAllImageEventsFlow(): Flow<List<CompleteEventEntity>>
+    abstract fun getAllScreenEventsFlow(): Flow<List<CompleteEventEntity>>
 
     /**
      * Get the list of complete events for a scenario ordered by priority.
@@ -69,7 +69,7 @@ abstract class EventDao {
      */
     @Transaction
     @Query("SELECT * FROM $EVENT_TABLE WHERE scenario_id=:scenarioId AND type='IMAGE_EVENT' ORDER BY priority")
-    abstract suspend fun getCompleteImageEvents(scenarioId: Long): List<CompleteEventEntity>
+    abstract suspend fun getCompleteScreenEvents(scenarioId: Long): List<CompleteEventEntity>
 
     /**
      * Get the list of complete events for a scenario ordered by priority.
@@ -79,7 +79,7 @@ abstract class EventDao {
      */
     @Transaction
     @Query("SELECT * FROM $EVENT_TABLE WHERE scenario_id=:scenarioId AND type='IMAGE_EVENT' ORDER BY priority")
-    abstract fun getCompleteImageEventsFlow(scenarioId: Long): Flow<List<CompleteEventEntity>>
+    abstract fun getCompleteScreenEventsFlow(scenarioId: Long): Flow<List<CompleteEventEntity>>
 
     /**
      * Get the list of trigger events from all scenarios.
@@ -108,6 +108,23 @@ abstract class EventDao {
     @Transaction
     @Query("SELECT * FROM $EVENT_TABLE WHERE scenario_id=:scenarioId AND type='TRIGGER_EVENT' ORDER BY name")
     abstract fun getCompleteTriggerEventsFlow(scenarioId: Long): Flow<List<CompleteEventEntity>>
+
+    /** @return the flow on the count of screen events. */
+    @Query("SELECT COUNT(*) FROM $EVENT_TABLE WHERE type='IMAGE_EVENT'")
+    abstract fun getScreenEventsCount(): Flow<Int>
+
+    /** @return the flow on the count of trigger events. */
+    @Query("SELECT COUNT(*) FROM $EVENT_TABLE WHERE type='TRIGGER_EVENT'")
+    abstract fun getTriggerEventsCount(): Flow<Int>
+
+    /**
+     * Get the name of an event by its identifier.
+     *
+     * @param eventId the identifier of the event.
+     * @return the name of the event, or null if not found.
+     */
+    @Query("SELECT name FROM $EVENT_TABLE WHERE id=:eventId")
+    abstract suspend fun getEventName(eventId: Long): String?
 
     /**
      * Add a list of events to the database.

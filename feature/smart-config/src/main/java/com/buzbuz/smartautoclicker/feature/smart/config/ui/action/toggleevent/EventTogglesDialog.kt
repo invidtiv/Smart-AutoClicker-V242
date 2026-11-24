@@ -31,6 +31,8 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.lists.setEmptyText
 import com.buzbuz.smartautoclicker.core.ui.bindings.lists.updateState
 import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.OverlayDialog
+import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.setButtonVisibility
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogConfigEventsToggleBinding
@@ -39,10 +41,16 @@ import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewMod
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 import kotlinx.coroutines.launch
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
 
 class EventTogglesDialog(
+    private val toggleEventAction: ToggleEvent,
+    private val scenarioEvents: List<Event>,
     private val onConfirmClicked: (List<EventToggle>) -> Unit,
+    private val onDismissed: (() -> Unit)? = null,
 ) : OverlayDialog(R.style.ScenarioConfigTheme) {
+
+    override fun tutorialMonitoringTag(): String = MonitoredOverlayType.EVENT_TOGGLES.name
 
     /** The view model for this dialog. */
     private val viewModel: EventTogglesViewModel by viewModels(
@@ -56,6 +64,8 @@ class EventTogglesDialog(
     private lateinit var eventToggleAdapter: EventToggleAdapter
 
     override fun onCreateView(): ViewGroup {
+        viewModel.setDialogArgs(toggleEventAction, scenarioEvents)
+
         viewBinding = DialogConfigEventsToggleBinding.inflate(LayoutInflater.from(context)).apply {
             layoutTopBar.apply {
                 dialogTitle.setText(R.string.dialog_title_events_toggle)
@@ -92,6 +102,11 @@ class EventTogglesDialog(
                 launch { viewModel.currentItems.collect(::updateToggleList) }
             }
         }
+    }
+
+    override fun onDestroy() {
+        onDismissed?.invoke()
+        super.onDestroy()
     }
 
     private fun updateToggleList(toggleList: List<EventTogglesListItem>) {

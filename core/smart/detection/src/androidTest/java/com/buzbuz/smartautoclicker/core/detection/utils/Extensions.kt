@@ -18,25 +18,43 @@ package com.buzbuz.smartautoclicker.core.detection.utils
 
 import android.content.Context
 import android.graphics.Bitmap
-import com.buzbuz.smartautoclicker.core.detection.ImageDetector
+import android.graphics.BitmapFactory
 import com.buzbuz.smartautoclicker.core.detection.data.TestImage
-import java.nio.ByteBuffer
-import java.nio.channels.Channels
+import java.io.File
 
 
 internal fun Context.loadTestBitmap(image: TestImage) : Bitmap {
     return resources.openRawResource(image.fileRes).use { inputStream ->
-        val channel = Channels.newChannel(inputStream)
-        val buffer = ByteBuffer.allocateDirect(inputStream.available())
-        channel.read(buffer)
-        buffer.position(0)
+        BitmapFactory.decodeStream(inputStream)
+            ?: throw IllegalArgumentException("Test image file ${image.fileRes} can't be decoded")
+    }
+}
 
-        try {
-            Bitmap.createBitmap(image.size.x, image.size.y, Bitmap.Config.ARGB_8888).apply {
-                copyPixelsFromBuffer(buffer)
+/**
+ * Extracts the bundled OCR model assets to the device filesystem and returns the paths required
+ * by [com.buzbuz.smartautoclicker.core.detection.ImageDetector.loadTextDetectionModels].
+ *
+ * @return Pair of (detectionModelDirPath, recognitionModels map).
+ */
+internal fun Context.extractTestOcrModels(): Pair<String, Map<String, String>> {
+    val modelsRoot = File(cacheDir, "test_ocr_models")
+
+    val detectDir = File(modelsRoot, "detect").also { it.mkdirs() }
+    val latinDir  = File(modelsRoot, "recognize/latin").also { it.mkdirs() }
+
+    copyAssetDir("models/text/detect",          detectDir)
+    copyAssetDir("models/text/recognize/latin", latinDir)
+
+    return detectDir.absolutePath to mapOf("latin" to latinDir.absolutePath)
+}
+
+private fun Context.copyAssetDir(assetDir: String, targetDir: File) {
+    assets.list(assetDir)?.forEach { filename ->
+        val target = File(targetDir, filename)
+        if (!target.exists()) {
+            assets.open("$assetDir/$filename").use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
             }
-        } catch (rEx: RuntimeException) {
-            throw IllegalArgumentException("Test image file $this can't be read")
         }
     }
 }

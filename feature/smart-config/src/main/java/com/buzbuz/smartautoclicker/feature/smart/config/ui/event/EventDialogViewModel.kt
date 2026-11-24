@@ -21,133 +21,97 @@ import android.graphics.Bitmap
 import android.view.View
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
 
 import com.buzbuz.smartautoclicker.core.domain.model.ConditionOperator
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
-import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
-import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewsManager
-import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewType
+import com.buzbuz.smartautoclicker.core.settings.domain.SettingsRepository
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.TimeUnitDropDownItem
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.MonitoredViewsManager
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.TutorialRepository
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredViewType
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.action.getIconRes
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.getIconRes
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.toUiImageCondition
-import com.buzbuz.smartautoclicker.feature.smart.config.utils.getImageConditionBitmap
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.condition.GetImageConditionBitmapJobUseCase
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action.getIconRes
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.condition.getIconRes
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.condition.toUiScreenCondition
 
 import dagger.hilt.android.qualifiers.ApplicationContext
-
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
+
 
 @OptIn(FlowPreview::class)
 class EventDialogViewModel @Inject constructor(
     @ApplicationContext context: Context,
-    private val bitmapRepository: BitmapRepository,
+    private val getImageConditionBitmapJobUseCase: GetImageConditionBitmapJobUseCase,
     private val editionRepository: EditionRepository,
     private val monitoredViewsManager: MonitoredViewsManager,
     private val settingsRepository: SettingsRepository,
+    private val tutorialRepository: TutorialRepository,
 ) : ViewModel() {
 
-    private val configuredEvent = editionRepository.editionState.editedEventState
-        .mapNotNull { it.value }
+    private val userEventCooldownTimeUnit: MutableStateFlow<TimeUnitDropDownItem?> =
+        MutableStateFlow(editionRepository.editionState.getEditedEvent()?.getInitialCooldownTimeUnit())
 
-    private val editedEventHasChanged: StateFlow<Boolean> =
-        editionRepository.editionState.editedEventState
-            .map { it.hasChanged }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    val eventCanBeSaved: Flow<Boolean> = editionRepository.editionState.editedEventState
-        .map { it.canBeSaved }
+    private var cachedCooldownMs: Long = (editionRepository.editionState.getEditedEvent() as? ScreenEvent)
+        ?.cooldownMs?.takeIf { it > 0 }
+        ?: 100L
 
     /** Tells if the user is currently editing an event. If that's not the case, dialog should be closed. */
     val isEditingEvent: Flow<Boolean> = editionRepository.isEditingEvent
         .distinctUntilChanged()
-        .debounce(1000)
+        .debounce(1000.milliseconds)
 
-    val eventName: Flow<String?> = configuredEvent
-        .filterNotNull()
-        .map { it.name }
-        .take(1)
-
-    val eventNameError: Flow<Boolean> = configuredEvent
-        .map { it.name.isEmpty() }
-
-    val imageConditions: Flow<List<UiImageCondition>> =
-        editionRepository.editionState.editedEventImageConditionsState
-            .mapNotNull { imageConditionsState ->
-                imageConditionsState.value?.map { imageCondition ->
-                    imageCondition.toUiImageCondition(
-                        context = context,
-                        shortThreshold = true,
-                        inError = !imageCondition.isComplete(),
-                    )
-                }
-            }
-
-    val triggerConditionsDescription:  Flow<List<EventChildrenItem>> =
-        editionRepository.editionState.editedEventTriggerConditionsState.mapNotNull { conditionsListState ->
-            conditionsListState.value?.toTriggerConditionsChildrenItem()
-        }
-
-    val conditionOperator: Flow<Int> = configuredEvent
-        .map { event -> event.conditionOperator }
-
-    val actionsDescriptions: Flow<List<EventChildrenItem>> = editionRepository.editionState.editedEventActionsState.mapNotNull { actionsState ->
-        actionsState.value?.toActionsChildrenItem()
-    }
-
-    val eventEnabledOnStart: Flow<Boolean> = configuredEvent
-        .map { event -> event.enabledOnStart }
-
-    val isImageEvent: Flow<Boolean> = configuredEvent
-        .map { it is ImageEvent }
-
-    val keepDetecting: Flow<Boolean> = configuredEvent
-        .filterIsInstance<ImageEvent>()
-        .map { event -> event.keepDetecting }
-
-    val canTryEvent: Flow<Boolean> = configuredEvent
-        .filterIsInstance<ImageEvent>()
-        .map { it.isComplete() }
-
+    val uiState: StateFlow<EventDialogUiState?> = editionRepository.editionState.editedEventState
+        .combine(userEventCooldownTimeUnit) { eventsState, cooldownTimeUnit ->
+            val event = eventsState.value ?: return@combine null
+            event.toUiState(
+                context = context,
+                hasUnsavedModifications = eventsState.hasChanged,
+                canBeSaved = eventsState.canBeSaved,
+                cooldownTimeUnit = cooldownTimeUnit,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(3_000), null)
 
     fun isConfiguringScreenEvent(): Boolean =
-        editionRepository.editionState.getEditedEvent<Event>() is ImageEvent
+        editionRepository.editionState.getEditedEvent() is ScreenEvent
 
     fun hasUnsavedModifications(): Boolean =
-        editedEventHasChanged.value
+        uiState.value?.hasUnsavedModifications == true
 
-    fun getTryInfo(): Pair<Scenario, ImageEvent>? {
+    fun isEventHaveRelatedActions(): Boolean =
+        editionRepository.editionState.isEditedEventReferencedByAction()
+
+    fun isLegacyActionUiEnabled(): Boolean =
+        settingsRepository.isLegacyActionUiEnabled() && !tutorialRepository.isTutorialStarted()
+
+    fun getTryInfo(): Pair<Scenario, ScreenEvent>? {
         val scenario = editionRepository.editionState.getScenario() ?: return null
-        val event = editionRepository.editionState.getEditedEvent<ImageEvent>() ?: return null
+        val event = (editionRepository.editionState.getEditedEvent() as? ScreenEvent) ?: return null
 
         return scenario to event
     }
 
-    fun getConditionBitmap(condition: ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit): Job =
-        getImageConditionBitmap(bitmapRepository, condition, onBitmapLoaded)
-
-    fun isEventHaveRelatedActions(): Boolean =
-        editionRepository.editionState.isEditedEventReferencedByAction()
+    fun getConditionBitmap(condition: ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit): Job =
+        getImageConditionBitmapJobUseCase(viewModelScope, condition, onBitmapLoaded)
 
     fun setEventName(newName: String) {
         updateEditedEvent { oldValue -> oldValue.copyBase(name = newName) }
@@ -167,19 +131,53 @@ class EventDialogViewModel @Inject constructor(
 
     fun toggleKeepDetectingState() {
         updateEditedEvent { oldValue ->
-            if (oldValue is ImageEvent) oldValue.copy(keepDetecting = !oldValue.keepDetecting)
+            if (oldValue is ScreenEvent) oldValue.copy(keepDetecting = !oldValue.keepDetecting)
             else oldValue
         }
     }
 
-    fun isLegacyActionUiEnabled(): Boolean =
-        settingsRepository.isLegacyActionUiEnabled()
+    fun toggleCooldownState() {
+        updateEditedEvent { oldValue ->
+            if (oldValue is ScreenEvent) {
+                if (oldValue.cooldownMs == 0L) {
+                    val unit = if (cachedCooldownMs == 100L) TimeUnitDropDownItem.Milliseconds else userEventCooldownTimeUnit.value ?: TimeUnitDropDownItem.Milliseconds
+                    userEventCooldownTimeUnit.update { unit }
+                    oldValue.copy(cooldownMs = cachedCooldownMs)
+                } else {
+                    oldValue.copy(cooldownMs = 0L)
+                }
+            } else oldValue
+        }
+    }
 
-    fun monitorViews(conditionsField: View, conditionOperatorAndView: View, actionsField: View, saveButton: View) {
+    fun setCooldownTimeUnit(timeUnit: TimeUnitDropDownItem) {
+        userEventCooldownTimeUnit.update { timeUnit }
+    }
+
+    fun setCooldownValue(value: Long?) {
+        if (value == null || value <= 0L) return
+        val timeUnit = userEventCooldownTimeUnit.value ?: return
+
+        val newCooldownMs = when (timeUnit) {
+            TimeUnitDropDownItem.Minutes -> value * 60000
+            TimeUnitDropDownItem.Seconds -> value * 1000
+            else -> value
+        }
+        cachedCooldownMs = newCooldownMs
+
+        updateEditedEvent { oldValue ->
+            if (oldValue is ScreenEvent) oldValue.copy(cooldownMs = newCooldownMs)
+            else oldValue
+        }
+    }
+
+    fun monitorViews(conditionsField: View, conditionOperatorAndView: View, conditionOperatorOrView: View, actionsField: View, initialStateField: View, saveButton: View) {
         monitoredViewsManager.apply {
             attach(MonitoredViewType.EVENT_DIALOG_FIELD_CONDITIONS, conditionsField)
             attach(MonitoredViewType.EVENT_DIALOG_FIELD_OPERATOR_ITEM_AND, conditionOperatorAndView)
+            attach(MonitoredViewType.EVENT_DIALOG_FIELD_OPERATOR_ITEM_OR, conditionOperatorOrView)
             attach(MonitoredViewType.EVENT_DIALOG_FIELD_ACTIONS, actionsField)
+            attach(MonitoredViewType.EVENT_DIALOG_FIELD_INITIAL_STATE, initialStateField)
             attach(MonitoredViewType.EVENT_DIALOG_BUTTON_SAVE, saveButton)
         }
     }
@@ -187,6 +185,8 @@ class EventDialogViewModel @Inject constructor(
     fun stopViewMonitoring() {
         monitoredViewsManager.apply {
             detach(MonitoredViewType.EVENT_DIALOG_BUTTON_SAVE)
+            detach(MonitoredViewType.EVENT_DIALOG_FIELD_INITIAL_STATE)
+            detach(MonitoredViewType.EVENT_DIALOG_FIELD_OPERATOR_ITEM_OR)
             detach(MonitoredViewType.EVENT_DIALOG_FIELD_OPERATOR_ITEM_AND)
             detach(MonitoredViewType.EVENT_DIALOG_FIELD_ACTIONS)
             detach(MonitoredViewType.EVENT_DIALOG_FIELD_CONDITIONS)
@@ -194,7 +194,7 @@ class EventDialogViewModel @Inject constructor(
     }
 
     private fun updateEditedEvent(closure: (oldValue: Event) -> Event?) {
-        editionRepository.editionState.getEditedEvent<Event>()?.let { oldValue ->
+        editionRepository.editionState.getEditedEvent()?.let { oldValue ->
             viewModelScope.launch {
                 closure(oldValue)?.let { newValue ->
                     editionRepository.updateEditedEvent(newValue)
@@ -202,6 +202,62 @@ class EventDialogViewModel @Inject constructor(
             }
         }
     }
+
+    private fun Event.toUiState(
+        context: Context,
+        hasUnsavedModifications: Boolean,
+        canBeSaved: Boolean,
+        cooldownTimeUnit: TimeUnitDropDownItem?,
+    ): EventDialogUiState =
+        when (this) {
+            is ScreenEvent -> toScreenEventUiState(context, hasUnsavedModifications, canBeSaved, cooldownTimeUnit ?: TimeUnitDropDownItem.Seconds)
+            is TriggerEvent -> toTriggerEventUiState(hasUnsavedModifications, canBeSaved)
+        }
+
+    private fun ScreenEvent.toScreenEventUiState(
+        context: Context,
+        hasUnsavedModifications: Boolean,
+        canBeSaved: Boolean,
+        cooldownTimeUnit: TimeUnitDropDownItem,
+    ) = EventDialogUiState.ScreenEvent(
+        canBeSaved = canBeSaved,
+        hasUnsavedModifications = hasUnsavedModifications,
+        name = name,
+        nameError = name.isEmpty(),
+        enabledOnStart = enabledOnStart,
+        conditionOperator = conditionOperator,
+        keepDetecting = keepDetecting,
+        canTryEvent = isComplete(),
+        cooldownEnabled = cooldownMs > 0L,
+        cooldownUnit = cooldownTimeUnit,
+        cooldownValue = when (cooldownTimeUnit) {
+            TimeUnitDropDownItem.Minutes -> cooldownMs / 60000L
+            TimeUnitDropDownItem.Seconds -> cooldownMs / 1000L
+            else -> cooldownMs
+        }.toString(),
+        actionsItems = actions.toActionsChildrenItem(),
+        imageConditionsItems = conditions.map { condition ->
+            condition.toUiScreenCondition(
+                context = context,
+                shortThreshold = true,
+                inError = !condition.isComplete(),
+            )
+        },
+    )
+
+    private fun TriggerEvent.toTriggerEventUiState(
+        hasUnsavedModifications: Boolean,
+        canBeSaved: Boolean,
+    ) = EventDialogUiState.TriggerEvent(
+        canBeSaved = canBeSaved,
+        hasUnsavedModifications = hasUnsavedModifications,
+        name = name,
+        nameError = name.isEmpty(),
+        enabledOnStart = enabledOnStart,
+        conditionOperator = conditionOperator,
+        actionsItems = actions.toActionsChildrenItem(),
+        triggerConditionsItems = conditions.toTriggerConditionsChildrenItem(),
+    )
 
     private fun List<TriggerCondition>.toTriggerConditionsChildrenItem(): List<EventChildrenItem> = map { condition ->
         EventChildrenItem(
@@ -216,4 +272,14 @@ class EventDialogViewModel @Inject constructor(
             isInError = !action.isComplete(),
         )
     }
+
+    private fun Event.getInitialCooldownTimeUnit(): TimeUnitDropDownItem? =
+        if (this is ScreenEvent) {
+            when {
+                cooldownMs > 60000 && cooldownMs % 60000 == 0L -> TimeUnitDropDownItem.Minutes
+                cooldownMs > 1000 && cooldownMs % 1000 == 0L -> TimeUnitDropDownItem.Seconds
+                else -> TimeUnitDropDownItem.Milliseconds
+            }
+        } else null
+
 }

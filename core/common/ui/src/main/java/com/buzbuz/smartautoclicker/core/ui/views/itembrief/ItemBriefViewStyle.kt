@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 Kevin Buzeau
+ * Copyright (C) 2026 Kevin Buzeau
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -26,17 +26,24 @@ import androidx.core.content.res.use
 
 import com.buzbuz.smartautoclicker.core.ui.R
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ClickBriefRendererStyle
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ColorConditionBriefRendererStyle
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.DefaultBriefRendererStyle
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.GestureBriefRendererStyle
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ImageConditionBriefRendererStyle
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.PauseBriefRendererStyle
-import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.SwipeBriefRendererStyle
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.TextConditionBriefRendererStyle
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.getGestureConditionLabelStyle
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.getGestureFingerColors
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.getGestureHeldColor
 
 
 internal class ItemBriefViewStyle(
     val clickStyle: ClickBriefRendererStyle,
-    val swipeStyle: SwipeBriefRendererStyle,
+    val gestureStyle: GestureBriefRendererStyle,
     val pauseStyle: PauseBriefRendererStyle,
     val imageConditionStyle: ImageConditionBriefRendererStyle,
+    val colorConditionStyle: ColorConditionBriefRendererStyle,
+    val textConditionStyle: TextConditionBriefRendererStyle,
     val defaultStyle: DefaultBriefRendererStyle,
 )
 
@@ -51,7 +58,6 @@ internal fun Context.getItemBriefStyle(attrs: AttributeSet, defStyleAttr: Int): 
         val innerColor = ta.getColor(R.styleable.ItemBriefView_colorInner, Color.WHITE)
         val backgroundColor = ta.getColor(R.styleable.ItemBriefView_colorBackground, Color.TRANSPARENT)
         val colorOutlinePrimary = ta.getColor(R.styleable.ItemBriefView_colorOutlinePrimary, Color.RED)
-        val colorOutlineSecondary = ta.getColor(R.styleable.ItemBriefView_colorOutlineSecondary, Color.GREEN)
 
         ItemBriefViewStyle(
             clickStyle = ClickBriefRendererStyle(
@@ -61,15 +67,16 @@ internal fun Context.getItemBriefStyle(attrs: AttributeSet, defStyleAttr: Int): 
                 outerRadiusPx = outerRadius,
                 innerRadiusPx = innerRadius,
             ),
-            swipeStyle = SwipeBriefRendererStyle(
+            gestureStyle = GestureBriefRendererStyle(
                 backgroundColor = backgroundColor,
+                outerPaint = newStrokePaint(colorOutlinePrimary, thickness),
+                innerPaint = newFillPaint(innerColor),
                 linePaint = newFillPaint(innerColor, innerRadius / 2f),
-                outerFromPaint = newStrokePaint(colorOutlinePrimary, thickness),
-                innerFromPaint = newFillPaint(innerColor),
-                outerToPaint = newStrokePaint(colorOutlineSecondary, thickness),
-                innerToPaint = newFillPaint(innerColor),
                 outerRadiusPx = outerRadius,
                 innerRadiusPx = innerRadius,
+                fingerColors = getGestureFingerColors(),
+                heldColor = getGestureHeldColor(),
+                conditionLabelStyle = getGestureConditionLabelStyle(),
             ),
             pauseStyle = PauseBriefRendererStyle(
                 backgroundColor = backgroundColor,
@@ -80,6 +87,17 @@ internal fun Context.getItemBriefStyle(attrs: AttributeSet, defStyleAttr: Int): 
                 innerRadiusPx = innerRadius,
             ),
             imageConditionStyle = ImageConditionBriefRendererStyle(
+                backgroundColor = backgroundColor,
+                selectorColor = colorOutlinePrimary,
+                thicknessPx = thickness.toInt(),
+                cornerRadiusPx = cornerRadius,
+            ),
+            colorConditionStyle = ColorConditionBriefRendererStyle(
+                backgroundColor = backgroundColor,
+                selectorColor = colorOutlinePrimary,
+                thicknessPx = thickness.toInt(),
+            ),
+            textConditionStyle = TextConditionBriefRendererStyle(
                 backgroundColor = backgroundColor,
                 selectorColor = colorOutlinePrimary,
                 thicknessPx = thickness.toInt(),

@@ -54,10 +54,13 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCl
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 import kotlinx.coroutines.launch
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
 
 class ToggleEventDialog(
     private val listener: OnActionConfigCompleteListener,
 ) : OverlayDialog(R.style.ScenarioConfigTheme) {
+
+    override fun tutorialMonitoringTag(): String = MonitoredOverlayType.TOGGLE_EVENT.name
 
     /** The view model for this dialog. */
     private val viewModel: ToggleEventViewModel by viewModels(
@@ -139,6 +142,16 @@ class ToggleEventDialog(
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.monitorSelectTogglesView(viewBinding.fieldSelectionToggles.root)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.stopViewMonitoring()
+    }
+
     override fun back() {
         if (viewModel.hasUnsavedModifications()) {
             context.showCloseWithoutSavingDialog {
@@ -198,13 +211,17 @@ class ToggleEventDialog(
     }
 
     /** Show the event selection dialog. */
-    private fun showEventTogglesDialog() =
+    private fun showEventTogglesDialog() {
+        val toggleAction = viewModel.getEditedAction() ?: return
         overlayManager.navigateTo(
             context = context,
             newOverlay = EventTogglesDialog(
+                scenarioEvents = viewModel.getScenarioEvents(),
+                toggleEventAction = toggleAction,
                 onConfirmClicked = viewModel::setNewEventToggles,
             )
         )
+    }
 
     private fun onActionEditingStateChanged(isEditingAction: Boolean) {
         if (!isEditingAction) {

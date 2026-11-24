@@ -18,7 +18,7 @@ package com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.live
 
 import android.graphics.Rect
 import com.buzbuz.smartautoclicker.core.domain.model.condition.Condition
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
 
 /** Event Condition results during a live debugging session. */
@@ -34,8 +34,8 @@ sealed interface DebugLiveEventConditionResult {
      * @param confidenceRate the confidence rate of the detection algorithm on this result. Between [0 - 100].
      * @param detectionArea the area of the image that have been detected. Null if not detected.
      */
-    data class Image(
-        override val condition: ImageCondition,
+    data class Screen(
+        override val condition: ScreenCondition,
         override val isFulfilled: Boolean,
         val isDetected: Boolean,
         val confidenceRate: Double,

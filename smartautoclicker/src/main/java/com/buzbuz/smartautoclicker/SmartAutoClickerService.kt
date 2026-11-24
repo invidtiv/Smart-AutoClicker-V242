@@ -32,25 +32,28 @@ import com.buzbuz.smartautoclicker.core.base.Dumpable
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
 import com.buzbuz.smartautoclicker.core.base.extensions.requestFilterKeyEvents
 import com.buzbuz.smartautoclicker.core.base.extensions.startForegroundMediaProjectionServiceCompat
+import com.buzbuz.smartautoclicker.core.base.lifecycle.ActivityLifecycleTracker
 import com.buzbuz.smartautoclicker.core.base.notifications.NotificationIds
 import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
+import com.buzbuz.smartautoclicker.core.common.accessibility.domain.LocalAccessibilityServiceConnection
 import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
 import com.buzbuz.smartautoclicker.core.common.overlays.manager.OverlayManager
 import com.buzbuz.smartautoclicker.core.common.quality.domain.QualityMetricsMonitor
 import com.buzbuz.smartautoclicker.core.common.quality.domain.QualityRepository
+import com.buzbuz.smartautoclicker.core.common.navigation.getReviewNavigator
+import com.buzbuz.smartautoclicker.core.common.revenue.domain.IRevenueRepository
+import com.buzbuz.smartautoclicker.core.common.review.ReviewRepository
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.TutorialRepository
 import com.buzbuz.smartautoclicker.core.display.config.DisplayConfigManager
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbScenario
 import com.buzbuz.smartautoclicker.core.dumb.engine.DumbEngine
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
-import com.buzbuz.smartautoclicker.core.settings.SettingsRepository
+import com.buzbuz.smartautoclicker.core.settings.domain.SettingsRepository
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.feature.qstile.domain.QSTileActionHandler
 import com.buzbuz.smartautoclicker.feature.qstile.domain.QSTileRepository
-import com.buzbuz.smartautoclicker.feature.revenue.IRevenueRepository
-import com.buzbuz.smartautoclicker.feature.review.ReviewRepository
 import com.buzbuz.smartautoclicker.localservice.LocalService
-import com.buzbuz.smartautoclicker.localservice.LocalServiceProvider
 
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.FileDescriptor
@@ -63,9 +66,10 @@ import javax.inject.Inject
  * Started automatically by Android once the user has defined this service has an accessibility service, it provides
  * an API to start and stop the DetectorEngine correctly in order to display the overlay UI and record the screen for
  * clicks detection.
- * This API is offered through the [LocalService] class, which is instantiated in the [LocalServiceProvider] object.
- * This system is used instead of the usual binder interface because an [AccessibilityService] already has its own
- * binder, and it can't be changed. To access this local service, use [LocalServiceProvider].
+ * This API is offered through the [LocalService] class, which is instantiated in the
+ * [LocalAccessibilityServiceConnection] object. This system is used instead of the usual binder interface because
+ * an [AccessibilityService] already has its own binder, and it can't be changed. To access this local service,
+ * use [LocalAccessibilityServiceConnection].
  *
  * We need this service to be an accessibility service in order to inject the detected event on the currently
  * displayed activity. This injection is made by the [dispatchGesture] method, which is called everytime an event has
@@ -89,11 +93,7 @@ class SmartAutoClickerService : AccessibilityService() {
         const val ACTION_STOP_SCENARIO = "com.buzbuz.smartautoclicker.action.STOP_SCENARIO"
     }
 
-    private val localServiceProvider = LocalServiceProvider
-
-    private val localService: LocalService?
-        get() = localServiceProvider.localServiceInstance as? LocalService
-
+    @Inject lateinit var localServiceConnection: LocalAccessibilityServiceConnection
     @Inject lateinit var overlayManager: OverlayManager
     @Inject lateinit var displayConfigManager: DisplayConfigManager
     @Inject lateinit var smartProcessingRepository: SmartProcessingRepository
@@ -108,14 +108,16 @@ class SmartAutoClickerService : AccessibilityService() {
     @Inject lateinit var appComponentsProvider: AppComponentsProvider
     @Inject lateinit var actionExecutor: AndroidActionExecutor
     @Inject lateinit var debuggingRepository: DebuggingRepository
+    @Inject lateinit var tutorialRepository: TutorialRepository
+    @Inject lateinit var activityLifecycleTracker: ActivityLifecycleTracker
 
     /** Receiver for the ADB scenario control broadcasts (play/stop the loaded scenario). */
     private val scenarioControlReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             Log.i(TAG, "ADB scenario control broadcast received: ${intent?.action}")
             when (intent?.action) {
-                ACTION_PLAY_SCENARIO -> localServiceProvider.localServiceInstance?.startDetection()
-                ACTION_STOP_SCENARIO -> localServiceProvider.localServiceInstance?.stopDetection()
+                ACTION_PLAY_SCENARIO -> localServiceConnection.getLocalService()?.startDetection()
+                ACTION_STOP_SCENARIO -> localServiceConnection.getLocalService()?.stopDetection()
             }
         }
     }
@@ -130,20 +132,20 @@ class SmartAutoClickerService : AccessibilityService() {
 
         tileRepository.setTileActionHandler(
             object : QSTileActionHandler {
-                override fun isRunning(): Boolean = localServiceProvider.isServiceStarted()
+                override fun isRunning(): Boolean = localServiceConnection.isServiceStarted()
                 override fun startDumbScenario(dumbScenario: DumbScenario) {
-                    localServiceProvider.localServiceInstance?.startDumbScenario(dumbScenario)
+                    localServiceConnection.getLocalService()?.startDumbScenario(dumbScenario)
                 }
                 override fun startSmartScenario(resultCode: Int, data: Intent, scenario: Scenario) {
-                    localServiceProvider.localServiceInstance?.startSmartScenario(resultCode, data, scenario)
+                    localServiceConnection.getLocalService()?.startSmartScenario(resultCode, data, scenario)
                 }
                 override fun stop() {
-                    localServiceProvider.localServiceInstance?.stop()
+                    localServiceConnection.getLocalService()?.stopScenario()
                 }
             }
         )
 
-        localServiceProvider.setLocalService(
+        localServiceConnection.onAccessibilityServiceStarted(
             LocalService(
                 context = this,
                 overlayManager = overlayManager,
@@ -153,6 +155,7 @@ class SmartAutoClickerService : AccessibilityService() {
                 revenueRepository = revenueRepository,
                 settingsRepository = settingsRepository,
                 debuggingRepository = debuggingRepository,
+                tutorialRepository = tutorialRepository,
                 onStart = ::onLocalServiceStarted,
                 onStop = ::onLocalServiceStopped,
             )
@@ -164,11 +167,11 @@ class SmartAutoClickerService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         unregisterScenarioControlReceiver()
 
-        localServiceProvider.localServiceInstance?.apply {
-            stop()
+        localServiceConnection.getLocalService()?.apply {
+            stopScenario()
             release()
         }
-        localServiceProvider.setLocalService(null)
+        localServiceConnection.onAccessibilityServiceStopped()
 
         qualityMetricsMonitor.onServiceUnbind()
         actionExecutor.clear()
@@ -221,13 +224,11 @@ class SmartAutoClickerService : AccessibilityService() {
         reviewRepository.onUserSessionStopped()
         actionExecutor.resetState()
 
-        if (reviewRepository.isUserCandidateForReview()) {
+        // Starting the review task over one of our activities (e.g. ScenarioActivity stopping the scenario in its
+        // onCreate) can desync the activity lifecycle with the system, leading to a crash.
+        if (reviewRepository.isUserCandidateForReview() && !activityLifecycleTracker.hasActiveActivity()) {
             Log.i(TAG, "User is candidate for review")
-
-            reviewRepository.getReviewActivityIntent(this)?.let { intent ->
-                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                startActivity(intent)
-            }
+            getReviewNavigator().startReviewActivity(this)
         }
 
         requestFilterKeyEvents(false)
@@ -237,8 +238,25 @@ class SmartAutoClickerService : AccessibilityService() {
         bitmapManager.clearCache()
     }
 
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+
+        // UI_HIDDEN is ignored: it is sent each time the scenario activity closes, which isn't memory pressure.
+        when (level) {
+            TRIM_MEMORY_RUNNING_LOW,
+            TRIM_MEMORY_RUNNING_CRITICAL,
+            TRIM_MEMORY_BACKGROUND,
+            TRIM_MEMORY_MODERATE,
+            TRIM_MEMORY_COMPLETE -> {
+                Log.i(TAG, "Trimming memory, level=$level")
+                bitmapManager.clearCache()
+            }
+        }
+    }
+
     override fun onKeyEvent(event: KeyEvent?): Boolean =
-        localService?.onKeyEvent(event) ?: super.onKeyEvent(event)
+        (localServiceConnection.getLocalService() as? LocalService)?.onKeyEvent(event) ?: super.onKeyEvent(event)
 
     /**
      * Dump the state of the service via adb.
@@ -249,7 +267,7 @@ class SmartAutoClickerService : AccessibilityService() {
 
         writer.append("* SmartAutoClickerService:").println()
         writer.append(Dumpable.DUMP_DISPLAY_TAB)
-            .append("- isStarted=").append("${localService?.isStarted ?: false}; ")
+            .append("- isStarted=").append("${localServiceConnection.isServiceStarted()}; ")
             .println()
 
         displayConfigManager.dump(writer)

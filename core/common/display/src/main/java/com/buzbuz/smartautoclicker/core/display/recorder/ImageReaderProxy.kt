@@ -47,6 +47,7 @@ internal class ImageReaderProxy @Inject constructor(
         get() = imageReader!!.surface
 
     fun resize(size: Point) {
+        lastFrame = null
         copyImageRow = IntArray(size.x)
         imageReader?.close()
         imageReader = ImageReader.newInstance(size.x, size.y, PixelFormat.RGBA_8888, 2)
@@ -65,9 +66,17 @@ internal class ImageReaderProxy @Inject constructor(
             return null
         }
 
-        return reader.acquireLatestImage()
-            ?.use { image -> image.toBitmap().also { lastFrame = it } }
-            ?: lastFrame
+        try {
+            return reader.acquireLatestImage()
+                ?.use { image -> image.toBitmap().also { lastFrame = it } }
+                ?: lastFrame
+        } catch (uoEx: UnsupportedOperationException) {
+            Log.e(TAG, "Unsupported screen format", uoEx)
+            return null
+        } catch (rtEx: RuntimeException) {
+            Log.e(TAG, "Failed to lock image buffer", rtEx)
+            throw ScreenCaptureException(rtEx)
+        }
     }
 
     private fun Image.toBitmap(): Bitmap {
@@ -117,5 +126,8 @@ internal class ImageReaderProxy @Inject constructor(
         }
     }
 }
+
+/** Thrown when the device's gralloc driver can't lock the screen capture buffer for CPU access. */
+class ScreenCaptureException(cause: Throwable) : Exception(cause)
 
 private const val TAG = "ImageReaderProxy"

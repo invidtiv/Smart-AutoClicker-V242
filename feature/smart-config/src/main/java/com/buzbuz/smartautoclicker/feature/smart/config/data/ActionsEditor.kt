@@ -19,11 +19,12 @@ package com.buzbuz.smartautoclicker.feature.smart.config.data
 import com.buzbuz.smartautoclicker.core.domain.model.AND
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
+import com.buzbuz.smartautoclicker.core.domain.model.action.position.Position
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
 import com.buzbuz.smartautoclicker.core.domain.model.action.toggleevent.EventToggle
 import com.buzbuz.smartautoclicker.core.domain.model.action.intent.IntentExtra
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.data.base.ListEditor
 
@@ -58,6 +59,7 @@ internal class ActionsEditor<Parent>(
 
     override fun stopItemEdition() {
         intentExtraEditor.stopEdition()
+        eventToggleEditor.stopEdition()
         super.stopItemEdition()
     }
 
@@ -65,9 +67,9 @@ internal class ActionsEditor<Parent>(
         if (item is Click) {
             when (parent) {
                 is TriggerEvent ->
-                    item.isComplete() && item.positionType != Click.PositionType.ON_DETECTED_CONDITION
+                    item.isComplete() && item.position !is Position.Condition
 
-                is ImageEvent ->
+                is ScreenEvent ->
                     if (item.isComplete()) !(parent.conditionOperator == AND && !item.isClickOnConditionValid())
                     else false
 

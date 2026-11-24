@@ -19,9 +19,9 @@ package com.buzbuz.smartautoclicker.core.processing.tests.processor
 import android.graphics.Rect
 import com.buzbuz.smartautoclicker.core.detection.DetectionResult
 import com.buzbuz.smartautoclicker.core.detection.ImageDetector
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
-import com.buzbuz.smartautoclicker.core.processing.data.scaling.ImageConditionScalingInfo
+import com.buzbuz.smartautoclicker.core.processing.data.scaling.ScreenConditionScalingInfo
 import com.buzbuz.smartautoclicker.core.processing.data.scaling.ScalingManager
 import com.buzbuz.smartautoclicker.core.processing.tests.processor.ProcessingTests.BitmapSupplier
 import com.buzbuz.smartautoclicker.core.processing.utils.anyNotNull
@@ -36,9 +36,9 @@ import org.mockito.kotlin.verify
 
 
 internal fun ScalingManager.mockScaling(testCondition: TestImageCondition, detectionArea: Rect? = null) {
-    `when`(getImageConditionScalingInfo(testCondition.imageCondition)).thenReturn(
-        ImageConditionScalingInfo(
-            imageCondition = testCondition.imageCondition,
+    `when`(getScreenConditionScalingInfo(testCondition.imageCondition)).thenReturn(
+        ScreenConditionScalingInfo.Image(
+            screenCondition = testCondition.imageCondition,
             imageArea = testCondition.imageCondition.area,
             detectionArea = detectionArea ?: testCondition.imageCondition.area,
         )
@@ -61,7 +61,7 @@ internal fun ImageDetector.mockAllDetectionResult(testConditions: List<TestImage
 
 internal fun ImageDetector.mockDetectionResult(testCondition: TestImageCondition, isDetected: Boolean, detectionArea: Rect? = null) {
     `when`(
-        detectCondition(
+        detectImage(
             conditionBitmap = testCondition.mockedBitmap,
             conditionWidth = testCondition.imageCondition.area.width(),
             conditionHeight = testCondition.imageCondition.area.height(),
@@ -73,7 +73,7 @@ internal fun ImageDetector.mockDetectionResult(testCondition: TestImageCondition
 
 internal fun ImageDetector.verifyConditionNeverProcessed(testCondition: TestImageCondition) {
     verify(this, never())
-        .detectCondition(
+        .detectImage(
             conditionBitmap = eq(testCondition.mockedBitmap),
             conditionWidth = eq(testCondition.imageCondition.area.width()),
             conditionHeight = eq(testCondition.imageCondition.area.height()),
@@ -87,10 +87,10 @@ internal fun SmartProcessingListener.verifyImageConditionProcessed(
     detected: Boolean,
     processedCount: Int = 1,
 ): Unit = verify(this, times(processedCount))
-    .onImageConditionProcessingCompleted(condition.expectedResult(detected))
+    .onScreenConditionProcessingCompleted(condition.expectedResult(detected))
 
 internal fun SmartProcessingListener.monitorImageEventProcessing(
-    events: List<ImageEvent>,
+    events: List<ScreenEvent>,
 ): Map<Long, Boolean> {
 
     val results = mutableMapOf<Long, Boolean>()
@@ -117,4 +117,8 @@ internal fun SmartProcessingListener.verifyTriggerEventFulfilled(
 internal fun SmartProcessingListener.verifyTriggerEventNotProcessed(event: TriggerEvent) {
     verify(this, never()).onEventProcessingCompleted(event, true, event.expectedResult(true))
     verify(this, never()).onEventProcessingCompleted(event, false, event.expectedResult(false))
+}
+
+internal fun SmartProcessingListener.verifyScreenEventNotProcessed(event: ScreenEvent) {
+    verify(this, never()).onEventProcessingStarted(event)
 }

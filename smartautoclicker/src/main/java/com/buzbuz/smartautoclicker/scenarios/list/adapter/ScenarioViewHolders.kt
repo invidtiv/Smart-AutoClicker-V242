@@ -16,18 +16,22 @@
  */
 package com.buzbuz.smartautoclicker.scenarios.list.adapter
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
 import androidx.recyclerview.widget.RecyclerView
 import com.buzbuz.smartautoclicker.R
 import com.buzbuz.smartautoclicker.scenarios.list.model.ScenarioListUiState
 import com.buzbuz.smartautoclicker.core.base.extensions.setLeftCompoundDrawable
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbScenario
 import com.buzbuz.smartautoclicker.databinding.ItemDumbScenarioBinding
 import com.buzbuz.smartautoclicker.databinding.ItemEmptyScenarioBinding
 import com.buzbuz.smartautoclicker.databinding.ItemSmartScenarioBinding
+import com.buzbuz.smartautoclicker.scenarios.list.model.getTimeSinceString
 import kotlinx.coroutines.Job
+
+import java.util.Locale
 
 class EmptyScenarioHolder(
     private val viewBinding: ItemEmptyScenarioBinding,
@@ -81,9 +85,13 @@ class DumbScenarioViewHolder(
         if (!scenarioItem.showExportCheckbox && scenarioItem.expanded) {
             scenarioDetails.visibility = View.VISIBLE
             buttonExpandCollapse.setIconResource(R.drawable.ic_chevron_up)
-            clickCount.text = scenarioItem.clickCount.toString()
-            swipeCount.text = scenarioItem.swipeCount.toString()
-            pauseCount.text = scenarioItem.pauseCount.toString()
+
+            executionCount.text = String.format(Locale.getDefault(), "%d", scenarioItem.startCount)
+            lastExecution.text = root.context.getTimeSinceString(scenarioItem.lastStartTimestamp)
+            clickCount.text = String.format(Locale.getDefault(), "%d", scenarioItem.clickCount)
+            swipeCount.text = String.format(Locale.getDefault(), "%d", scenarioItem.gestureCount)
+            pauseCount.text = String.format(Locale.getDefault(), "%d", scenarioItem.pauseCount)
+
             repeatLimit.text = scenarioItem.repeatText
             durationLimit.text = scenarioItem.maxDurationText
         } else {
@@ -101,7 +109,7 @@ class DumbScenarioViewHolder(
 /** ViewHolder for the [ScenarioAdapter]. */
 class SmartScenarioViewHolder(
     private val viewBinding: ItemSmartScenarioBinding,
-    bitmapProvider: (ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
+    bitmapProvider: (ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
     private val startScenarioListener: ((ScenarioListUiState.Item.ScenarioItem.Valid) -> Unit),
     private val expandCollapseListener: ((ScenarioListUiState.Item.ScenarioItem.Valid) -> Unit),
     private val exportClickListener: ((ScenarioListUiState.Item.ScenarioItem.Valid) -> Unit),
@@ -138,8 +146,11 @@ class SmartScenarioViewHolder(
         if (!scenarioItem.showExportCheckbox && scenarioItem.expanded) {
             scenarioDetails.visibility = View.VISIBLE
             buttonExpandCollapse.setIconResource(R.drawable.ic_chevron_up)
-            detectionQuality.text = scenarioItem.detectionQuality.toString()
-            triggerEventCount.text = scenarioItem.triggerEventCount.toString()
+
+            executionCount.text = String.format(Locale.getDefault(), "%d", scenarioItem.startCount)
+            lastExecution.text = root.context.getTimeSinceString(scenarioItem.lastStartTimestamp)
+            detectionQuality.text = String.format(Locale.getDefault(), "%d", scenarioItem.detectionQuality)
+            triggerEventCount.text = String.format(Locale.getDefault(), "%d", scenarioItem.triggerEventCount)
 
             eventsAdapter.submitList(scenarioItem.eventsItems)
             if (scenarioItem.eventsItems.isEmpty()) {

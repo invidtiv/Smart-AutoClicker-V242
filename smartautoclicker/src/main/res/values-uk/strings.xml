@@ -17,15 +17,6 @@
 -->
 <resources>
 
-    <!-- Application wide texts. -->
-    <string name="notification_title">Сценарій: %1$s</string>
-    <string name="notification_message">Натисніть, щоб змінити сценарій</string>
-    <string name="notification_button_play_and_hide">Запустити й сховати</string>
-    <string name="notification_button_pause_and_show">Призупинити й показати</string>
-    <string name="notification_button_toggle_menu">Показати/Сховати</string>
-    <string name="notification_button_stop">Зупинити</string>
-
-
     <string name="activity_scenario_title">Сценарії</string>
     <string name="accessibility_service_description">Ця програма потребує цю службу для впровадження натискань, які ви
         створили, в інші програми після виявлення умов.\n\nЗ цієї програми не буде зібрано жодних даних. Не соромтеся відвідати наш github, код має відкрите джерело!</string>
@@ -35,7 +26,6 @@
       - Regular Android dialog title characters size.
       -->
     <string name="dialog_title_add_scenario">Новий сценарій</string>
-    <string name="dialog_title_copy_scenario">Копіювати сценарій</string>
 
     <!--
       - Text for menu items.
@@ -50,7 +40,27 @@
 
     <string name="item_scenario_filter_by_name">Назва</string>
     <string name="item_scenario_filter_by_recent">Останні</string>
-    <string name="item_scenario_filter_by_favorite">Улюблені</string>
+    <string name="item_scenario_filter_by_most_used">Використання</string>
+
+    <string name="item_scenario_last_used_never">Ніколи не використовувався</string>
+    <plurals name="item_scenario_last_used_minutes">
+        <item quantity="one">%1$d хв. тому</item>
+        <item quantity="few">%1$d хв. тому</item>
+        <item quantity="many">%1$d хв. тому</item>
+        <item quantity="other">%1$d хв. тому</item>
+    </plurals>
+    <plurals name="item_scenario_last_used_hours">
+        <item quantity="one">%1$d година тому</item>
+        <item quantity="few">%1$d години тому</item>
+        <item quantity="many">%1$d годин тому</item>
+        <item quantity="other">%1$d години тому</item>
+    </plurals>
+    <plurals name="item_scenario_last_used_days">
+        <item quantity="one">%1$d день тому</item>
+        <item quantity="few">%1$d дні тому</item>
+        <item quantity="many">%1$d днів тому</item>
+        <item quantity="other">%1$d дні тому</item>
+    </plurals>
 
     <!--
       - Text for items in a list or vertical layout.
@@ -58,7 +68,7 @@
       -  * Desc can have more space to describe the title
       -  * Error have the same space as desc
       -->
-    <string name="item_desc_dumb_scenario">Звичайний досвід автоклікера.\nПросто розміщуйте натискання та свайпи на екрані.</string>
+    <string name="item_desc_dumb_scenario">Звичайний досвід автоклікера.\nПросто розміщуйте натискання та жести на екрані.</string>
     <string name="item_desc_dumb_scenario_max_duration">Зупинити через %1$s</string>
     <string name="item_desc_dumb_scenario_max_duration_infinite">Без максимальної тривалості</string>
     <string name="item_desc_dumb_scenario_repeat_count">Повторити %1$d разів</string>
@@ -79,21 +89,15 @@
       - Views handles any length here, so no limitations.
       -->
     <string name="message_delete_scenario">Це видалить %1$s. Ви впевнені?</string>
-    <string name="message_error_screen_capture_permission_dialog_not_found">Ваш пристрій не надає стандартного
-        діалогового вікна дозволу на захоплення екрана Android. Klick\'r не зможе працювати на ньому.</string>
 
     <!--
       - Section titles.
       - Should be short and concise.
       -->
-    <string name="section_title_scenario_type_title">Тип сценарію</string>
-
-
     <!--
       - Toast messages.
       - Can be pretty long (2 lines).
       -->
-    <string name="toast_denied_screen_sharing_permission">Користувач відхилив дозвіл на спільне використання екрана</string>
     <string name="toast_denied_foreground_permission">Користувач відхилив дозвіл на службу переднього плану</string>
 
     <!--
@@ -130,6 +134,9 @@
     <string name="field_force_entire_screen_title">Примусово весь екран</string>
     <string name="field_force_entire_screen_desc">Примусити селектор захоплення екрана до \"Весь екран\". Може не працювати в залежності від вашого пристрою</string>
 
+    <string name="field_show_on_lock_screen_title">Показувати на екрані блокування</string>
+    <string name="field_show_on_lock_screen_desc">Залишати плаваюче меню видимим, коли пристрій заблоковано.</string>
+
     <string name="field_input_block_workaround_title">Розблокувати сенсорний екран</string>
     <string name="field_input_block_workaround_desc">На пристроях Pixel з Android 15 використання автоклікера може заблокувати сенсорний екран.\nЩоб розблокувати його, потрібно доторкнутися до екрана кількома пальцями одночасно. Це налаштування намагається імітувати це кожні 10 секунд.</string>
 
@@ -149,5 +156,11 @@
     <string name="button_condition_migration_start">Мігрувати</string>
     <string name="button_condition_migration_running">Міграція</string>
     <string name="button_condition_migration_finished">Добре</string>
+
+
+    <string name="dialog_title_backup">Резервна копія</string>
+    <string name="message_backup">Створіть або імпортуйте zip-архів сценаріїв</string>
+    <string name="button_import">Імпорт</string>
+    <string name="button_export">Експорт</string>
 
 </resources>

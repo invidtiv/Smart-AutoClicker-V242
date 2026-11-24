@@ -70,6 +70,64 @@
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/detection_frame_limit_card"
+            style="@style/AppTheme.Widget.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/margin_vertical_large">
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginHorizontal="@dimen/margin_horizontal_default"
+                android:layout_marginVertical="@dimen/margin_vertical_default">
+
+                <include layout="@layout/include_field_switch"
+                    android:id="@+id/field_limit_fps"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:layout_constraintBottom_toTopOf="@id/edit_fps_limit"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"/>
+
+                <include layout="@layout/include_field_text_input"
+                    android:id="@+id/edit_fps_limit"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginVertical="@dimen/margin_horizontal_small"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/text_separator"
+                    app:layout_constraintTop_toBottomOf="@id/field_limit_fps"/>
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/text_separator"
+                    style="@style/TextAppearance.Material3.HeadlineMedium"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/margin_horizontal_small"
+                    android:text="/"
+                    app:layout_constraintStart_toEndOf="@id/edit_fps_limit"
+                    app:layout_constraintEnd_toStartOf="@id/fps_time_unit_field"
+                    app:layout_constraintTop_toTopOf="@id/edit_fps_limit"
+                    app:layout_constraintBottom_toBottomOf="@id/edit_fps_limit"
+                    tools:ignore="HardcodedText" />
+
+                <include layout="@layout/include_input_field_dropdown"
+                    android:id="@+id/fps_time_unit_field"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/margin_vertical_default"
+                    app:layout_constraintStart_toEndOf="@id/text_separator"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="@id/edit_fps_limit"
+                    app:layout_constraintWidth_percent="0.45"/>
+
+            </androidx.constraintlayout.widget.ConstraintLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
             android:id="@+id/detection_quality_card"
             style="@style/AppTheme.Widget.Card"
             android:layout_width="match_parent"
@@ -123,7 +181,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/item_height"
                     android:layout_marginTop="@dimen/margin_vertical_default"
-                    android:layout_marginStart="@dimen/margin_horizontal_default"
+                    android:layout_marginStart="@dimen/margin_horizontal_small"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@id/detection_quality_title"
                     app:layout_constraintBottom_toTopOf="@id/seekbar_resolution"
@@ -137,7 +195,7 @@
                     style="@style/AppTheme.Widget.IconButtonFilledTonal"
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/item_height"
-                    android:layout_marginEnd="@dimen/margin_horizontal_default"
+                    android:layout_marginEnd="@dimen/margin_horizontal_small"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintTop_toTopOf="@id/text_speed"
                     app:layout_constraintBottom_toBottomOf="@id/text_speed"
@@ -150,8 +208,6 @@
                     android:id="@+id/seekbar_resolution"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/margin_horizontal_small"
-                    android:layout_marginEnd="@dimen/margin_horizontal_small"
                     android:layout_marginTop="@dimen/margin_vertical_small"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"

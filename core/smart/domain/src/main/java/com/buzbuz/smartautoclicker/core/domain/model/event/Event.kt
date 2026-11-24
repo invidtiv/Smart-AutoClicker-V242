@@ -24,9 +24,10 @@ import com.buzbuz.smartautoclicker.core.base.interfaces.Prioritizable
 import com.buzbuz.smartautoclicker.core.base.interfaces.areComplete
 import com.buzbuz.smartautoclicker.core.domain.model.AND
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.ConditionOperator
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
+import com.buzbuz.smartautoclicker.core.domain.model.action.position.Position
 import com.buzbuz.smartautoclicker.core.domain.model.condition.Condition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
 
@@ -56,8 +57,8 @@ sealed class Event: Identifiable, Completable {
         conditions: List<Condition> = this.conditions,
     ): Event =
         when (this) {
-            is ImageEvent -> copy(id = id, scenarioId = scenarioId, name = name, conditionOperator = conditionOperator,
-                enabledOnStart = enabledOnStart, actions = actions, conditions = conditions as List<ImageCondition>)
+            is ScreenEvent -> copy(id = id, scenarioId = scenarioId, name = name, conditionOperator = conditionOperator,
+                enabledOnStart = enabledOnStart, actions = actions, conditions = conditions as List<ScreenCondition.Image>)
             is TriggerEvent -> copy(id = id, scenarioId = scenarioId, name = name, conditionOperator = conditionOperator,
                 enabledOnStart = enabledOnStart, actions = actions, conditions = conditions as List<TriggerCondition>)
         }
@@ -73,16 +74,17 @@ sealed class Event: Identifiable, Completable {
  *
  * @param priority the execution priority of the event in the scenario.
  */
-data class ImageEvent(
+data class ScreenEvent(
     override val id: Identifier,
     override val scenarioId: Identifier,
     override val name: String,
     @param:ConditionOperator override val conditionOperator: Int,
     override val actions: List<Action> = emptyList(),
-    override val conditions: List<ImageCondition> =  emptyList(),
+    override val conditions: List<ScreenCondition> =  emptyList(),
     override val enabledOnStart: Boolean = true,
     override var priority: Int,
     val keepDetecting: Boolean,
+    val cooldownMs: Long,
 ): Event(), Prioritizable {
 
     /** Tells if this event is complete and valid for save. */
@@ -122,8 +124,7 @@ data class TriggerEvent(
         if (!isComplete()) return false
 
         return when (this) {
-            is Click -> positionType == Click.PositionType.USER_SELECTED
-                    && clickOnConditionId == null
+            is Click -> position is Position.Coordinates
 
             else -> true
         }

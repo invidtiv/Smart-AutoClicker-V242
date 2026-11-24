@@ -23,8 +23,8 @@ import android.view.inputmethod.EditorInfo
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.core.view.isVisible
 
-import com.buzbuz.smartautoclicker.core.ui.R
 import com.buzbuz.smartautoclicker.core.ui.databinding.IncludeFieldTextInputWithCheckboxBinding
 import com.buzbuz.smartautoclicker.core.ui.utils.OnAfterTextChangedListener
 
@@ -40,19 +40,27 @@ fun IncludeFieldTextInputWithCheckboxBinding.setup(
     buttonCheckbox.isCheckable = disableInputWithCheckbox
 }
 
-fun IncludeFieldTextInputWithCheckboxBinding.setNumericValue(value: String) {
+fun IncludeFieldTextInputWithCheckboxBinding.setNumericValue(value: String, force: Boolean = false) {
     textField.apply {
+        val initialized = tag as? Boolean ?: false
+        if (initialized && hasFocus() && !force) return
+
         inputType = InputType.TYPE_CLASS_NUMBER
         imeOptions = EditorInfo.IME_ACTION_DONE
         textField.setText(value)
+        tag = true
     }
 }
 
-fun IncludeFieldTextInputWithCheckboxBinding.setTextValue(value: String?) {
+fun IncludeFieldTextInputWithCheckboxBinding.setTextValue(value: String?, force: Boolean = false) {
     textField.apply {
+        val initialized = tag as? Boolean ?: false
+        if (initialized && hasFocus() && !force) return
+
         inputType = InputType.TYPE_CLASS_TEXT
         imeOptions = EditorInfo.IME_ACTION_DONE
         textField.setText(value)
+        tag = true
     }
 }
 
@@ -71,7 +79,17 @@ fun IncludeFieldTextInputWithCheckboxBinding.setButtonVisibility(isVisible: Bool
 }
 
 fun IncludeFieldTextInputWithCheckboxBinding.setError(isError: Boolean) {
-    setError(R.string.input_field_error_required, isError)
+    editTextFieldLayout.apply {
+        if (isError) {
+            isErrorEnabled = true
+            error = " "
+            findViewById<View>(com.google.android.material.R.id.textinput_error)?.isVisible = false
+        } else {
+            isErrorEnabled = false
+            error = null
+            findViewById<View>(com.google.android.material.R.id.textinput_error)?.isVisible = true
+        }
+    }
 }
 
 fun IncludeFieldTextInputWithCheckboxBinding.setError(@StringRes messageId: Int, isError: Boolean) {
@@ -79,7 +97,9 @@ fun IncludeFieldTextInputWithCheckboxBinding.setError(@StringRes messageId: Int,
 }
 
 fun IncludeFieldTextInputWithCheckboxBinding.setOnTextChangedListener(listener: (Editable) -> Unit) {
-    textField.addTextChangedListener(OnAfterTextChangedListener(listener))
+    textField.addTextChangedListener(OnAfterTextChangedListener { editable ->
+        if (textField.hasFocus()) listener(editable)
+    })
 }
 
 fun IncludeFieldTextInputWithCheckboxBinding.setOnCheckboxClickedListener(listener: () -> Unit) {

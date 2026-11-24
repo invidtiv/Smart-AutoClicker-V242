@@ -16,37 +16,33 @@
  */
 package com.buzbuz.smartautoclicker.core.processing.data.processor.state
 
-import com.buzbuz.smartautoclicker.core.domain.ext.getAllCounterNames
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
-import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListener
 
 
 interface ICountersState {
-    fun getCounterValue(counterName: String): Int?
-    fun setCounterValue(counterName: String, value: Int)
+    fun getCounterValue(counterName: String): Double?
+    fun setCounterValue(counterName: String, value: Double)
 }
 
 internal class CountersState(
-    imageEvents: List<ImageEvent>,
-    triggerEvent: List<TriggerEvent>,
+    counters: List<Counter>,
     private val listener: SmartProcessingListener?,
 ) : ICountersState {
 
-    /** Parse the whole event list to get all the counters names. */
-    private val counterMap: MutableMap<String, Int> = mutableMapOf<String, Int>().apply {
-        (imageEvents + triggerEvent).getAllCounterNames().forEach { counterName ->
-            put(counterName, 0)
+    private val counterMap: MutableMap<String, Double> = mutableMapOf<String, Double>().apply {
+        counters.forEach { counter ->
+            put(counter.counterName, counter.defaultValue)
         }
     }
 
-    override fun getCounterValue(counterName: String): Int? =
+    override fun getCounterValue(counterName: String): Double? =
         counterMap[counterName]
 
-    override fun setCounterValue(counterName: String, value: Int) {
+    override fun setCounterValue(counterName: String, value: Double) {
         if (!counterMap.containsKey(counterName)) return
 
-        // Values are initialized at 0, previous should never be null
+        // Values are initialized with starting value, previous should never be null
         val previous = counterMap.put(counterName, value) ?: return
         listener?.onCounterValueChanged(counterName, previous, value)
     }

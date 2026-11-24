@@ -1,62 +1,66 @@
 [versions]
 
 # Android SDK
-androidCompileSdk = "36"
+androidCompileSdk = "37"
 androidMinSdk = "24"
 androidNdk = "28.2.13676358"
 
 # Build script
-googleFirebaseCrashlyticsGradle = "3.0.7"
+androidGradlePlugin = "9.2.1"
+googleFirebaseCrashlyticsGradle = "3.0.8"
 googleProtobufGradlePlugin = "0.10.0"
-googleServices = "4.4.4"
-androidGradlePlugin = "9.2.0"
+googleServices = "4.5.0"
 java = "21"
-kotlin = "2.3.21"
-kotlinxCoroutines = "1.10.2"
-ksp = "2.3.7"
+kotlin = "2.4.21"
+kotlinxCoroutines = "1.11.0"
+kotlinxCoroutinesPlayServices = "1.11.0"
+ksp = "2.3.9"
 
 # Androidx
-androidxAnnotation = "1.10.0"
-androidxAppCompat = "1.7.1"
+androidxAnnotation = "1.11.0"
+androidxAppCompat = "1.8.0"
 androidxCardView = "1.0.0"
-androidxConstraintLayout = "2.2.1"
-androidxCoreKtx = "1.18.0"
+androidxConstraintLayout = "2.2.2"
+androidxCoreKtx = "1.19.1"
 androidxDatastore = "1.2.1"
-androidxFragmentKtx = "1.8.9"
-androidxLifecycle = "2.10.0"
+androidxFragmentKtx = "1.9.1"
+androidxLifecycle = "2.11.0"
 androidxLifecycleExtension = "2.2.0"
-androidxNavigation = "2.9.8"
+androidxNavigation = "2.10.2"
 androidxRecyclerView = "1.4.0"
-androidxRoom = "2.8.4"
+androidxViewPager2 = "1.1.0"
+androidxRoom = "2.8.5"
 androidxSplashScreen = "1.2.0"
 androidxVectorDrawable = "1.2.0"
 
 # Other
 airbnbLottie = "6.7.1"
-googleMaterial = "1.13.0"
+googleMaterial = "1.14.0"
 kotlinSerializationJson = "1.11.0"
 openCv = "4.12.0"
-googleDaggerHilt = "2.59.2"
-googleProtobufRuntime = "4.34.1"
+ncnn = "20260113"
+googleDaggerHilt = "2.60.1"
+googleProtobufRuntime = "4.36.2"
 
 # PlayStore only
-androidBillingClient = "8.3.0"
-googleFirebaseBom = "34.12.0"
+androidBillingClient = "9.1.0"
+googleFirebaseBom = "35.0.0"
 googleFirebaseCrashlytics = "19.4.4"
-googleFirebaseCrashlyticsNdk = "20.0.5"
+googleFirebaseCrashlyticsNdk = "21.0.0"
 googleUserMessaging = "4.0.0"
-googleGmsAds = "25.2.0"
+googleGmsAds = "25.5.0"
 googlePlayReview = "2.0.2"
+googlePlayAssetDelivery = "2.3.0"
 
 # Tests only
 androidxArchCoreTesting = "2.2.0"
 androidxTestCore = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 junit = "4.13.2"
-mockitoCore = "5.23.0"
-mockitoKotlin = "6.3.0"
-mockk = "1.14.9"
-robolectric = "4.16.1"
+mockitoCore = "5.24.0"
+mockitoKotlin = "6.4.0"
+mockk = "1.14.11"
+robolectric = "4.17"
 espressoCore = "3.7.0"
 
 
@@ -94,6 +98,7 @@ androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", versi
 androidx-datastore = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "androidxDatastore" }
 androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "androidxFragmentKtx" }
 androidx-recyclerView = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "androidxRecyclerView" }
+androidx-viewpager2 = { group = "androidx.viewpager2", name = "viewpager2", version.ref = "androidxViewPager2" }
 androidx-lifecycle-common-java8 = { group = "androidx.lifecycle", name = "lifecycle-common-java8", version.ref = "androidxLifecycle" }
 androidx-lifecycle-extensions = { group = "androidx.lifecycle", name = "lifecycle-extensions", version.ref = "androidxLifecycleExtension" }
 androidx-lifecycle-livedata-ktx = { group = "androidx.lifecycle", name = "lifecycle-livedata-ktx", version.ref = "androidxLifecycle" }
@@ -110,6 +115,7 @@ airbnb-lottie = { group = "com.airbnb.android", name = "lottie", version.ref = "
 google-material = { group = "com.google.android.material", name = "material", version.ref = "googleMaterial" }
 kotlin-reflect = { group = "org.jetbrains.kotlin", name = "kotlin-reflect", version.ref = "kotlin" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "kotlinxCoroutinesPlayServices" }
 google-dagger-hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", version.ref = "googleDaggerHilt" }
 google-dagger-hilt-testing = { group = "com.google.dagger", name = "hilt-android-testing", version.ref = "googleDaggerHilt" }
 google-protobuf-java = { group = "com.google.protobuf", name = "protobuf-java", version.ref = "googleProtobufRuntime" }
@@ -126,6 +132,8 @@ google-dagger-hilt = { group = "com.google.dagger", name = "hilt-android", versi
 google-userMessaging = { group = "com.google.android.ump", name = "user-messaging-platform", version.ref = "googleUserMessaging" }
 google-gms-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "googleGmsAds" }
 google-play-review = { group = "com.google.android.play", name = "review", version.ref = "googlePlayReview" }
+google-play-asset-delivery = { group = "com.google.android.play", name = "asset-delivery", version.ref = "googlePlayAssetDelivery" }
+google-play-asset-delivery-ktx = { group = "com.google.android.play", name = "asset-delivery-ktx", version.ref = "googlePlayAssetDelivery" }
 
 # Tests only
 androidx-arch-core-testing = { group = "androidx.arch.core", name = "core-testing", version.ref = "androidxArchCoreTesting" }

@@ -21,7 +21,8 @@ import androidx.lifecycle.ViewModel
 
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.toUiTriggerEvent
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.copy.availability.IsTriggerEventCopyAvailableUseCase
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.event.toUiTriggerEvent
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
@@ -29,6 +30,7 @@ import javax.inject.Inject
 
 
 class TriggerEventListViewModel @Inject constructor(
+    isTriggerEventCopyAvailableUseCase: IsTriggerEventCopyAvailableUseCase,
     private val editionRepository: EditionRepository,
 ) : ViewModel() {
 
@@ -41,17 +43,15 @@ class TriggerEventListViewModel @Inject constructor(
         }
 
     /** Tells if the copy button should be visible or not. */
-    val copyButtonIsVisible: Flow<Boolean> = editionRepository.editionState.canCopyTriggerEvents
+    val copyButtonIsVisible: Flow<Boolean> = isTriggerEventCopyAvailableUseCase()
 
     /**
      * Creates a new event item.
      * @param context the Android context.
      * @return the new event item.
      */
-    fun createNewEvent(context: Context, event: TriggerEvent? = null): TriggerEvent = with(editionRepository.editedItemsBuilder) {
-        if (event == null) createNewTriggerEvent(context)
-        else createNewTriggerEventFrom(from = event)
-    }
+    fun createNewEvent(context: Context): TriggerEvent =
+        editionRepository.editedItemsBuilder. createNewTriggerEvent(context)
 
     fun startEventEdition(event: TriggerEvent) = editionRepository.startEventEdition(event)
 

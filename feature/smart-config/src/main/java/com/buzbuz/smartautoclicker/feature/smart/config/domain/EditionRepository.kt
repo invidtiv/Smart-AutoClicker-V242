@@ -19,15 +19,17 @@
 package com.buzbuz.smartautoclicker.feature.smart.config.domain
 
 import android.util.Log
-import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
 
+import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
+import com.buzbuz.smartautoclicker.core.display.config.DisplayConfigManager
 import com.buzbuz.smartautoclicker.core.domain.IRepository
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.action.intent.IntentExtra
 import com.buzbuz.smartautoclicker.core.domain.model.condition.Condition
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.feature.smart.config.data.ScenarioEditor
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.model.IEditionState
@@ -46,15 +48,18 @@ import javax.inject.Singleton
 class EditionRepository @Inject constructor(
     private val repository: IRepository,
     private val bitmapRepository: BitmapRepository,
+    private val displayConfigManager: DisplayConfigManager,
 ) {
 
     /** Keep tracks of all changes in the currently edited scenario. */
     private val scenarioEditor: ScenarioEditor = ScenarioEditor()
 
     /** Provides creators for all elements in an edited scenario. */
-    val editedItemsBuilder: EditedItemsBuilder = EditedItemsBuilder(repository, bitmapRepository, scenarioEditor)
+    val editedItemsBuilder: EditedItemsBuilder =
+        EditedItemsBuilder(displayConfigManager, bitmapRepository, scenarioEditor)
+
     /** Provides the states of all elements in the edited scenario. */
-    val editionState: IEditionState = EditionState(repository, scenarioEditor)
+    val editionState: IEditionState = EditionState(scenarioEditor)
 
     /** Tells if the editions made on the scenario are synchronized with the database values. */
     val isEditionSynchronized: Flow<Boolean> = scenarioEditor.editedScenario
@@ -92,8 +97,9 @@ class EditionRepository @Inject constructor(
 
         scenarioEditor.startEdition(
             scenario = scenario,
-            imageEvents = repository.getImageEvents(scenarioId),
+            screenEvents = repository.getScreenEvents(scenarioId),
             triggerEvents = repository.getTriggerEvents(scenarioId),
+            counters = repository.getCounters(scenarioId),
         )
         return true
     }
@@ -105,6 +111,7 @@ class EditionRepository @Inject constructor(
         val updateResult = repository.updateScenario(
             scenario = scenarioEditor.editedScenario.value ?: return false,
             events = scenarioEditor.getAllEditedEvents(),
+            counters = scenarioEditor.allEditedCounters.value ?: emptyList(),
         )
 
         // In case of error, do not stop the edition
@@ -127,10 +134,26 @@ class EditionRepository @Inject constructor(
     /** Update the currently edited scenario. */
     fun updateEditedScenario(scenario: Scenario): Unit = scenarioEditor.updateEditedScenario(scenario)
     /** Update the priority of the events in the scenario. */
-    fun updateImageEventsOrder(newEvents: List<ImageEvent>) {
+    fun updateImageEventsOrder(newEvents: List<ScreenEvent>) {
         scenarioEditor.updateImageEventsOrder(
             newEvents.mapIndexed { index, event -> event.copy(priority = index) }
         )
+    }
+
+    fun addNewCounter(counter: Counter) {
+        scenarioEditor.addCounter(counter)
+    }
+
+    fun updateCounter(counter: Counter) {
+        scenarioEditor.updateCounter(counter)
+    }
+
+    fun deleteCounter(counter: Counter) {
+        scenarioEditor.deleteCounter(counter)
+    }
+
+    fun saveCounterEditionsAsReference() {
+        scenarioEditor.saveCountersEditionAsReference()
     }
 
     // --- EVENT
@@ -144,9 +167,9 @@ class EditionRepository @Inject constructor(
             actions.mapIndexed { index, action -> action.copyBase(priority = index) }
         )
     }
-    fun updateImageConditionsOrder(imageConditions: List<ImageCondition>) {
-        scenarioEditor.updateImageConditionsOrder(
-            imageConditions.mapIndexed { index, imgCond -> imgCond.copy(priority = index) }
+    fun updateScreenConditionsOrder(screenConditions: List<ScreenCondition>) {
+        scenarioEditor.updateScreenConditionsOrder(
+            screenConditions.mapIndexed { index, imgCond -> imgCond.copyCondition(priority = index) }
         )
     }
 

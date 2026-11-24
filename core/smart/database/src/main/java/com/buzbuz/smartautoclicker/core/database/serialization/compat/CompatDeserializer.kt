@@ -20,6 +20,7 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 
 import com.buzbuz.smartautoclicker.core.base.extensions.getBoolean
+import com.buzbuz.smartautoclicker.core.base.extensions.getDouble
 import com.buzbuz.smartautoclicker.core.base.extensions.getEnum
 import com.buzbuz.smartautoclicker.core.base.extensions.getInt
 import com.buzbuz.smartautoclicker.core.base.extensions.getJsonArray
@@ -32,21 +33,28 @@ import com.buzbuz.smartautoclicker.core.base.interfaces.containsId
 import com.buzbuz.smartautoclicker.core.database.entity.ActionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.ActionType
 import com.buzbuz.smartautoclicker.core.database.entity.ChangeCounterOperationType
-import com.buzbuz.smartautoclicker.core.database.entity.ClickPositionType
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteActionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteEventEntity
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteScenario
 import com.buzbuz.smartautoclicker.core.database.entity.ConditionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.ConditionType
 import com.buzbuz.smartautoclicker.core.database.entity.CounterComparisonOperation
+import com.buzbuz.smartautoclicker.core.database.entity.CounterOperationConditionPositionType
 import com.buzbuz.smartautoclicker.core.database.entity.CounterOperationValueType
+import com.buzbuz.smartautoclicker.core.database.entity.CountersEntity
 import com.buzbuz.smartautoclicker.core.database.entity.EventEntity
 import com.buzbuz.smartautoclicker.core.database.entity.EventToggleEntity
 import com.buzbuz.smartautoclicker.core.database.entity.EventToggleType
 import com.buzbuz.smartautoclicker.core.database.entity.EventType
+import com.buzbuz.smartautoclicker.core.database.entity.CoordinatesType
+import com.buzbuz.smartautoclicker.core.database.entity.GestureFingerEntity
+import com.buzbuz.smartautoclicker.core.database.entity.GestureFingerMotionEntity
+import com.buzbuz.smartautoclicker.core.database.entity.GestureFingerMotionType
+import com.buzbuz.smartautoclicker.core.database.entity.GestureReleaseHoldType
+import com.buzbuz.smartautoclicker.core.database.entity.GestureFingerWithMotions
 import com.buzbuz.smartautoclicker.core.database.entity.IntentExtraEntity
 import com.buzbuz.smartautoclicker.core.database.entity.IntentExtraType
-import com.buzbuz.smartautoclicker.core.database.entity.NotificationMessageType
+import com.buzbuz.smartautoclicker.core.database.entity.NumberFormatType
 import com.buzbuz.smartautoclicker.core.database.entity.ScenarioEntity
 import com.buzbuz.smartautoclicker.core.database.entity.SystemActionType
 import com.buzbuz.smartautoclicker.core.database.serialization.Deserializer
@@ -55,7 +63,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-internal open class CompatDeserializer : Deserializer {
+internal open class CompatDeserializer : Deserializer() {
 
     protected companion object {
         /** Scenario detection quality lower bound on compat deserialization. */
@@ -75,7 +83,7 @@ internal open class CompatDeserializer : Deserializer {
         /** Detection type lower bound on compat deserialization. */
         const val DETECTION_TYPE_LOWER_BOUND = 1
         /** Detection type upper bound on compat deserialization. */
-        const val DETECTION_TYPE_UPPER_BOUND = 2
+        const val DETECTION_TYPE_UPPER_BOUND = 3
         /** Detection type default value on compat deserialization. */
         const val DETECTION_TYPE_DEFAULT_VALUE = DETECTION_TYPE_LOWER_BOUND
 
@@ -92,8 +100,6 @@ internal open class CompatDeserializer : Deserializer {
         const val DURATION_GESTURE_UPPER_BOUND = 59_999L
         /** Default click duration in ms on compat deserialization. */
         const val DEFAULT_CLICK_DURATION = 1L
-        /** Default swipe duration in ms on compat deserialization. */
-        const val DEFAULT_SWIPE_DURATION = 250L
         /** Default pause duration in ms on compat deserialization. */
         const val DEFAULT_PAUSE_DURATION = 50L
 
@@ -101,7 +107,7 @@ internal open class CompatDeserializer : Deserializer {
         private const val TAG = "DeserializerCompat"
     }
 
-    override fun deserializeCompleteScenario(jsonCompleteScenario: JsonObject): CompleteScenario {
+    override fun deserialize(jsonCompleteScenario: JsonObject): CompleteScenario {
         val scenarioEntity = jsonCompleteScenario.getJsonObject("scenario")?.let(::deserializeScenario)
             ?: throw IllegalArgumentException("Json CompleteScenario doesn't contains a valid Scenario")
 
@@ -109,11 +115,29 @@ internal open class CompatDeserializer : Deserializer {
             deserializeCompleteEvents(jsonEvents)
         } ?: emptyList()
 
+
+        val counters = jsonCompleteScenario.getJsonArray("counters")?.let { jsonCounters ->
+            deserializeCounters(jsonCounters)
+        } ?: emptyList()
+
         return CompleteScenario(
             scenario = scenarioEntity,
             events =  jsonCompleteEvents,
+            counters = counters,
         )
     }
+
+    open fun deserializeCounters(jsonCounters: JsonArray): List<CountersEntity> =
+        jsonCounters.mapNotNull { jsonCounter ->
+            val name = jsonCounter.jsonObject.getString("name")
+            if (name.isNullOrEmpty()) return@mapNotNull null
+
+            CountersEntity(
+                name = name,
+                scenarioId = jsonCounter.jsonObject.getLong("scenarioId") ?: return@mapNotNull null,
+                startingValue = jsonCounter.jsonObject.getDouble("startingValue") ?: return@mapNotNull null,
+            )
+        }
 
     open fun deserializeCompleteEvents(jsonCompleteEvents: JsonArray): List<CompleteEventEntity> {
         val eventEntityList = mutableListOf<EventEntity>()
@@ -173,10 +197,15 @@ internal open class CompatDeserializer : Deserializer {
             ?.getListOf { jsonEventToggle -> deserializeEventToggle(jsonEventToggle, scenarioEvents)}
             ?: emptyList()
 
+        val gestureFingerList = jsonCompleteAction.getJsonArray("gestureFingers")
+            ?.getListOf { jsonGestureFinger -> deserializeGestureFinger(jsonGestureFinger)}
+            ?: emptyList()
+
         return CompleteActionEntity(
             action = actionEntity,
             intentExtras = extraEntityList,
             eventsToggle = eventToggleList,
+            gestureFingers = gestureFingerList,
         )
     }
 
@@ -193,6 +222,7 @@ internal open class CompatDeserializer : Deserializer {
         return ScenarioEntity(
             id = id,
             name = jsonScenario.getString("name") ?: "",
+            computeRate = jsonScenario.getDouble("computeRate") ?: 0.0,
             detectionQuality = detectionQuality,
             randomize = jsonScenario.getBoolean("randomize") ?: false,
             keepScreenOn = jsonScenario.getBoolean("keepScreenOn") ?: false,
@@ -216,7 +246,12 @@ internal open class CompatDeserializer : Deserializer {
             ?.coerceIn(OPERATOR_LOWER_BOUND, OPERATOR_UPPER_BOUND)
             ?: OPERATOR_DEFAULT_VALUE
 
-        val keepDetecting = jsonEvent.getBoolean("keepDetecting") ?: false
+        var keepDetecting: Boolean? = null
+        var cooldownMs: Long? = null
+        if (type == EventType.IMAGE_EVENT) {
+            keepDetecting = jsonEvent.getBoolean("keepDetecting") ?: false
+            cooldownMs = jsonEvent.getLong("detectionCooldownMs") ?: 0L
+        }
 
         return EventEntity(
             id = id,
@@ -227,6 +262,7 @@ internal open class CompatDeserializer : Deserializer {
             enabledOnStart = jsonEvent.getBoolean("enabledOnStart") ?: true,
             type = type,
             keepDetecting = keepDetecting,
+            detectionCooldownMs = cooldownMs,
         )
     }
 
@@ -243,8 +279,11 @@ internal open class CompatDeserializer : Deserializer {
     open fun deserializeCondition(jsonCondition: JsonObject): ConditionEntity? =
         when (deserializeConditionType(jsonCondition)) {
             ConditionType.ON_BROADCAST_RECEIVED -> deserializeConditionBroadcastReceived(jsonCondition)
+            ConditionType.ON_COLOR_DETECTED -> deserializeConditionColorDetected(jsonCondition)
             ConditionType.ON_COUNTER_REACHED -> deserializeConditionCounterReached(jsonCondition)
             ConditionType.ON_IMAGE_DETECTED -> deserializeConditionImageDetected(jsonCondition)
+            ConditionType.ON_NUMBER_DETECTED -> deserializeConditionNumberDetected(jsonCondition)
+            ConditionType.ON_TEXT_DETECTED -> deserializeConditionTextDetected(jsonCondition)
             ConditionType.ON_TIMER_REACHED -> deserializeConditionTimerReached(jsonCondition)
             null -> null
         }
@@ -284,6 +323,41 @@ internal open class CompatDeserializer : Deserializer {
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+    open fun deserializeConditionNumberDetected(jsonCondition: JsonObject): ConditionEntity? {
+        val id = jsonCondition.getLong("id", true) ?: return null
+        val eventId = jsonCondition.getLong("eventId", true) ?: return null
+        val area = jsonCondition.getRect("detectionAreaLeft", "detectionAreaTop", "detectionAreaRight", "detectionAreaBottom")
+            ?: return null
+
+        val counterComparisonOperation = jsonCondition.getEnum<CounterComparisonOperation>("numberCounterComparisonOperation")
+            ?: return null
+        val counterOperationValueType = jsonCondition.getEnum<CounterOperationValueType>("numberCounterOperationValueType")
+            ?: CounterOperationValueType.NUMBER
+        val counterOperationValue = jsonCondition.getDouble("numberCounterValue") ?: 0.0
+        val counterOperationCounterName = jsonCondition.getString("numberCounterOperationCounterName") ?: ""
+
+        return ConditionEntity(
+            id = id,
+            eventId = eventId,
+            name = jsonCondition.getString("name") ?: "",
+            priority = 0,
+            type = ConditionType.ON_NUMBER_DETECTED,
+            detectionAreaLeft = area.left,
+            detectionAreaTop = area.top,
+            detectionAreaRight = area.right,
+            detectionAreaBottom = area.bottom,
+            numberCounterComparisonOperation = counterComparisonOperation,
+            numberCounterOperationValueType = counterOperationValueType,
+            numberCounterValue = counterOperationValue,
+            numberCounterOperationCounterName = counterOperationCounterName,
+            numberFormatType = jsonCondition.getEnum<NumberFormatType>("numberFormatType") ?: NumberFormatType.AUTO,
+            threshold = jsonCondition.getInt("threshold")
+                ?.coerceIn(CONDITION_THRESHOLD_LOWER_BOUND, CONDITION_THRESHOLD_UPPER_BOUND)
+                ?: CONDITION_THRESHOLD_DEFAULT_VALUE,
+        )
+    }
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     open fun deserializeConditionBroadcastReceived(jsonCondition: JsonObject): ConditionEntity? {
         val id = jsonCondition.getLong("id", true) ?: return null
         val eventId = jsonCondition.getLong("eventId", true) ?: return null
@@ -300,6 +374,32 @@ internal open class CompatDeserializer : Deserializer {
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+    open fun deserializeConditionColorDetected(jsonCondition: JsonObject): ConditionEntity? {
+        val id = jsonCondition.getLong("id", true) ?: return null
+        val eventId = jsonCondition.getLong("eventId", true) ?: return null
+        val colorRgba = jsonCondition.getInt("colorRgba") ?: return null
+        val area = jsonCondition.getRect("detectionAreaLeft", "detectionAreaTop", "detectionAreaRight", "detectionAreaBottom")
+            ?: return null
+
+        return ConditionEntity(
+            id = id,
+            eventId = eventId,
+            priority = 0,
+            name = jsonCondition.getString("name") ?: "",
+            type = ConditionType.ON_COLOR_DETECTED,
+            shouldBeDetected = jsonCondition.getBoolean("shouldBeDetected") ?: true,
+            colorRgba = colorRgba,
+            threshold = jsonCondition.getInt("threshold")
+                ?.coerceIn(CONDITION_THRESHOLD_LOWER_BOUND, CONDITION_THRESHOLD_UPPER_BOUND)
+                ?: CONDITION_THRESHOLD_DEFAULT_VALUE,
+            detectionAreaLeft = area.left,
+            detectionAreaTop = area.top,
+            detectionAreaRight = area.right,
+            detectionAreaBottom = area.bottom,
+        )
+    }
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     open fun deserializeConditionCounterReached(jsonCondition: JsonObject): ConditionEntity? {
         val id = jsonCondition.getLong("id", true) ?: return null
         val eventId = jsonCondition.getLong("eventId", true) ?: return null
@@ -309,7 +409,6 @@ internal open class CompatDeserializer : Deserializer {
 
         val counterOperationValueType = jsonCondition.getEnum<CounterOperationValueType>("counterOperationValueType")
             ?: CounterOperationValueType.NUMBER
-        val counterOperationValue = jsonCondition.getInt("counterValue") ?: 0
         val counterOperationCounterName = jsonCondition.getString("counterOperationCounterName") ?: ""
 
         return ConditionEntity(
@@ -321,8 +420,35 @@ internal open class CompatDeserializer : Deserializer {
             counterName = counterName,
             counterComparisonOperation = counterComparisonOperation,
             counterOperationValueType = counterOperationValueType,
-            counterValue = counterOperationValue,
+            counterValue = deserializeCounterConditionValue(jsonCondition),
             counterOperationCounterName = counterOperationCounterName,
+        )
+    }
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+    open fun deserializeConditionTextDetected(jsonCondition: JsonObject): ConditionEntity? {
+        val id = jsonCondition.getLong("id", true) ?: return null
+        val eventId = jsonCondition.getLong("eventId", true) ?: return null
+        val textToDetect = jsonCondition.getString("textToDetect") ?: return null
+        val area = jsonCondition.getRect("detectionAreaLeft", "detectionAreaTop", "detectionAreaRight", "detectionAreaBottom")
+            ?: return null
+
+        return ConditionEntity(
+            id = id,
+            eventId = eventId,
+            priority = 0,
+            name = jsonCondition.getString("name") ?: "",
+            type = ConditionType.ON_TEXT_DETECTED,
+            shouldBeDetected = jsonCondition.getBoolean("shouldBeDetected") ?: true,
+            textToDetect = textToDetect,
+            threshold = jsonCondition.getInt("threshold")
+                ?.coerceIn(CONDITION_THRESHOLD_LOWER_BOUND, CONDITION_THRESHOLD_UPPER_BOUND)
+                ?: CONDITION_THRESHOLD_DEFAULT_VALUE,
+            detectionAreaLeft = area.left,
+            detectionAreaTop = area.top,
+            detectionAreaRight = area.right,
+            detectionAreaBottom = area.bottom,
+            textAlphabet = jsonCondition.getString("textAlphabet") ?: "LATIN",
         )
     }
 
@@ -360,7 +486,7 @@ internal open class CompatDeserializer : Deserializer {
     ): ActionEntity? =
         when (deserializeActionType(jsonAction)) {
             ActionType.CLICK -> deserializeActionClick(jsonAction, eventConditions, conditionsOperator)
-            ActionType.SWIPE -> deserializeActionSwipe(jsonAction)
+            ActionType.GESTURE -> deserializeActionGesture(jsonAction)
             ActionType.PAUSE -> deserializeActionPause(jsonAction)
             ActionType.INTENT -> deserializeActionIntent(jsonAction)
             ActionType.TOGGLE_EVENT -> deserializeActionToggleEvent(jsonAction)
@@ -372,6 +498,7 @@ internal open class CompatDeserializer : Deserializer {
             null -> null
         }
 
+    /** The position and press duration of a click are contained in its gesture fingers. */
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     open fun deserializeActionClick(
         jsonClick: JsonObject,
@@ -381,78 +508,26 @@ internal open class CompatDeserializer : Deserializer {
         val id = jsonClick.getLong("id", true) ?: return null
         val eventId = jsonClick.getLong("eventId", true) ?: return null
 
-        val x: Int?
-        val y: Int?
-        val clickOnConditionId: Long?
-        val clickPositionType = jsonClick.getEnum<ClickPositionType>("clickPositionType", true)
-            ?: return null
-        val clickOffsetX: Int?
-        val clickOffsetY: Int?
-
-        val isAndConditionsOperator = conditionsOperator == 1
-
-        when (clickPositionType) {
-            ClickPositionType.ON_DETECTED_CONDITION -> {
-                x = null
-                y = null
-                clickOnConditionId = jsonClick.getLong("clickOnConditionId", isAndConditionsOperator)
-                if (isAndConditionsOperator && (clickOnConditionId == null || !eventConditions.containsId(clickOnConditionId))) {
-                    Log.w(TAG, "Can't deserialize action, clickOnConditionId is not valid.")
-                    return null
-                }
-                clickOffsetX = jsonClick.getInt("clickOffsetX")
-                clickOffsetY = jsonClick.getInt("clickOffsetY")
-            }
-
-            ClickPositionType.USER_SELECTED -> {
-                x = jsonClick.getInt("x", true) ?: return null
-                y = jsonClick.getInt("y", true) ?: return null
-                clickOnConditionId = null
-                clickOffsetX = null
-                clickOffsetY = null
-            }
-        }
-
         return ActionEntity(
             id = id,
             eventId = eventId,
             name = jsonClick.getString("name") ?: "",
             priority = jsonClick.getInt("priority")?.coerceAtLeast(0) ?: 0,
             type = ActionType.CLICK,
-            clickPositionType = clickPositionType,
-            clickOnConditionId = clickOnConditionId,
-            x = x,
-            y = y,
-            pressDuration = jsonClick.getLong("pressDuration")
-                ?.coerceIn(DURATION_LOWER_BOUND..DURATION_GESTURE_UPPER_BOUND)
-                ?: DEFAULT_CLICK_DURATION,
-            clickOffsetX = clickOffsetX,
-            clickOffsetY = clickOffsetY,
         )
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
-    open fun deserializeActionSwipe(jsonSwipe: JsonObject): ActionEntity? {
+    open fun deserializeActionGesture(jsonSwipe: JsonObject): ActionEntity? {
         val id = jsonSwipe.getLong("id", true) ?: return null
         val eventId = jsonSwipe.getLong("eventId", true) ?: return null
-        val fromX = jsonSwipe.getInt("fromX", true) ?: return null
-        val fromY = jsonSwipe.getInt("fromY", true) ?: return null
-        val toX = jsonSwipe.getInt("toX", true) ?: return null
-        val toY = jsonSwipe.getInt("toY", true) ?: return null
 
         return ActionEntity(
             id = id,
             eventId = eventId,
             name = jsonSwipe.getString("name") ?: "",
             priority = jsonSwipe.getInt("priority")?.coerceAtLeast(0) ?: 0,
-            type = ActionType.SWIPE,
-            fromX = fromX,
-            fromY = fromY,
-            toX = toX,
-            toY = toY,
-            swipeDuration = jsonSwipe.getLong("swipeDuration")
-                ?.coerceIn(DURATION_LOWER_BOUND..DURATION_GESTURE_UPPER_BOUND)
-                ?: DEFAULT_SWIPE_DURATION,
+            type = ActionType.GESTURE,
         )
     }
 
@@ -515,10 +590,19 @@ internal open class CompatDeserializer : Deserializer {
         val counterName = jsonChangeCounter.getString("counterName") ?: return null
         val counterOperation = jsonChangeCounter.getEnum<ChangeCounterOperationType>("counterOperation") ?: return null
 
-        val counterOperationValueType = jsonChangeCounter.getEnum<CounterOperationValueType>("counterOperationValueType")
-            ?: CounterOperationValueType.NUMBER
-        val counterOperationValue = jsonChangeCounter.getInt("counterOperationValue") ?: 0
         val counterOperationCounterName = jsonChangeCounter.getString("counterOperationCounterName") ?: ""
+        val counterOperationConditionId = jsonChangeCounter.getLong("counterOperationConditionId")
+        val counterOperationConditionPositionType = jsonChangeCounter
+            .getEnum<CounterOperationConditionPositionType>("counterOperationConditionPositionType")
+
+        // A condition value without its condition can't be used, fallback to the default number value
+        val counterOperationValueType = jsonChangeCounter.getEnum<CounterOperationValueType>("counterOperationValueType")
+            ?.takeIf { type ->
+                type != CounterOperationValueType.CONDITION ||
+                        (counterOperationConditionId != null && counterOperationConditionPositionType != null)
+            }
+            ?: CounterOperationValueType.NUMBER
+        val isConditionValue = counterOperationValueType == CounterOperationValueType.CONDITION
 
         return ActionEntity(
             id = id,
@@ -529,8 +613,11 @@ internal open class CompatDeserializer : Deserializer {
             counterName = counterName,
             counterOperation = counterOperation,
             counterOperationValueType = counterOperationValueType,
-            counterOperationValue = counterOperationValue,
+            counterOperationValue = deserializeCounterActionValue(jsonChangeCounter),
             counterOperationCounterName = counterOperationCounterName,
+            counterOperationConditionId = if (isConditionValue) counterOperationConditionId else null,
+            counterOperationConditionPositionType =
+                if (isConditionValue) counterOperationConditionPositionType else null,
         )
     }
 
@@ -539,8 +626,6 @@ internal open class CompatDeserializer : Deserializer {
         val id = jsonNotification.getLong("id", true) ?: return null
         val eventId = jsonNotification.getLong("eventId", true) ?: return null
         val channelImportance = jsonNotification.getInt("notificationImportance") ?: return null
-        val notificationMessageType = jsonNotification
-            .getEnum<NotificationMessageType>("notificationMessageType") ?: return null
 
         return ActionEntity(
             id = id,
@@ -549,9 +634,7 @@ internal open class CompatDeserializer : Deserializer {
             priority = jsonNotification.getInt("priority")?.coerceAtLeast(0) ?: 0,
             type = ActionType.NOTIFICATION,
             notificationImportance = channelImportance,
-            notificationMessageType = notificationMessageType,
             notificationMessageText = jsonNotification.getString("notificationMessageText") ?: "",
-            notificationMessageCounterName = jsonNotification.getString("notificationMessageCounterName") ?: "",
         )
     }
 
@@ -598,6 +681,7 @@ internal open class CompatDeserializer : Deserializer {
             name = jsonScreenshot.getString("name") ?: "",
             priority = jsonScreenshot.getInt("priority")?.coerceAtLeast(0) ?: 0,
             type = ActionType.SCREENSHOT,
+            screenshotPath = jsonScreenshot.getString("screenshotPath"),
         )
     }
 
@@ -639,4 +723,63 @@ internal open class CompatDeserializer : Deserializer {
 
         return EventToggleEntity(id, actionId, type, toggleEventId)
     }
+
+
+    // ======================= GESTURES
+
+    /** @return the deserialized gesture finger with its motions. */
+    @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+    open fun deserializeGestureFinger(jsonGestureFingerWithMotions: JsonObject): GestureFingerWithMotions? {
+        val jsonFinger = jsonGestureFingerWithMotions.getJsonObject("finger", true) ?: return null
+
+        val finger = GestureFingerEntity(
+            id = jsonFinger.getLong("id", true) ?: return null,
+            actionId = jsonFinger.getLong("actionId", true) ?: return null,
+            index = jsonFinger.getInt("index", true) ?: return null,
+            startTimeMs = jsonFinger.getLong("startTimeMs") ?: 0L,
+        )
+
+        val motions = jsonGestureFingerWithMotions.getJsonArray("motions")
+            ?.getListOf(::deserializeGestureFingerMotion)
+            ?: emptyList()
+
+        return GestureFingerWithMotions(finger = finger, motions = motions)
+    }
+
+    /** @return the deserialized gesture finger motion. */
+    @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+    open fun deserializeGestureFingerMotion(jsonMotion: JsonObject): GestureFingerMotionEntity? =
+        GestureFingerMotionEntity(
+            id = jsonMotion.getLong("id", true) ?: return null,
+            fingerId = jsonMotion.getLong("fingerId", true) ?: return null,
+            index = jsonMotion.getInt("index", true) ?: return null,
+            motionType = jsonMotion.getEnum<GestureFingerMotionType>("motionType", true) ?: return null,
+            durationMs = jsonMotion.getLong("durationMs"),
+            xCoordinateType = jsonMotion.getEnum<CoordinatesType>("xCoordinateType"),
+            yCoordinateType = jsonMotion.getEnum<CoordinatesType>("yCoordinateType"),
+            conditionId = jsonMotion.getLong("conditionId"),
+            xLiteral = jsonMotion.getInt("xLiteral"),
+            xCounter = jsonMotion.getString("xCounter"),
+            yLiteral = jsonMotion.getInt("yLiteral"),
+            yCounter = jsonMotion.getString("yCounter"),
+            xOffsetCoordinateType = jsonMotion.getEnum<CoordinatesType>("xOffsetCoordinateType"),
+            yOffsetCoordinateType = jsonMotion.getEnum<CoordinatesType>("yOffsetCoordinateType"),
+            xOffsetLiteral = jsonMotion.getInt("xOffsetLiteral"),
+            xOffsetCounter = jsonMotion.getString("xOffsetCounter"),
+            yOffsetLiteral = jsonMotion.getInt("yOffsetLiteral"),
+            yOffsetCounter = jsonMotion.getString("yOffsetCounter"),
+            releaseHoldType = jsonMotion.getEnum<GestureReleaseHoldType>("releaseHoldType"),
+            holdDurationMs = jsonMotion.getLong("holdDurationMs"),
+        )
+
+    // ======================= COMPAT METHODS
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+    open fun deserializeCounterConditionValue(jsonCounterCondition: JsonObject): Double =
+        jsonCounterCondition.getDouble("counterValue") ?: 0.0
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+    open fun deserializeCounterActionValue(jsonCounterCondition: JsonObject): Double =
+        jsonCounterCondition.getDouble("counterOperationValue") ?: 0.0
+
 }

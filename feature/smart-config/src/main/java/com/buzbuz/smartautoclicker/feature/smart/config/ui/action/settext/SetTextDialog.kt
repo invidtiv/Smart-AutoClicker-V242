@@ -25,6 +25,7 @@ import android.view.ViewGroup
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.buzbuz.smartautoclicker.core.common.actions.text.appendCounterReference
 
 import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.OverlayDialog
@@ -32,7 +33,6 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.DialogNavigationButt
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.setButtonEnabledState
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setChecked
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setDescription
-import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setError
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setLabel
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnCheckboxClickedListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnClickListener
@@ -46,16 +46,19 @@ import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogConfigActionSetTextBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.OnActionConfigCompleteListener
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.counter.CounterNameSelectionDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCloseWithoutSavingDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.selection.CounterSelectionDialog
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 import kotlinx.coroutines.launch
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
 
 
 class SetTextDialog(
     private val listener: OnActionConfigCompleteListener,
 ) : OverlayDialog(R.style.ScenarioConfigTheme) {
+
+    override fun tutorialMonitoringTag(): String = MonitoredOverlayType.SET_TEXT.name
 
     /** The view model for this dialog. */
     private val viewModel: SetTextViewModel by viewModels(
@@ -95,7 +98,7 @@ class SetTextDialog(
             fieldTextToWrite.apply {
                 setup(
                     label = R.string.field_input_set_text_text_to_write_title,
-                    icon = R.drawable.ic_change_counter,
+                    icon = R.drawable.ic_append_counter,
                     disableInputWithCheckbox = false,
                 )
                 textField.filters = arrayOf<InputFilter>(InputFilter.LengthFilter(
@@ -103,7 +106,15 @@ class SetTextDialog(
                 ))
                 setOnTextChangedListener { viewModel.setTextToWrite(it.toString()) }
                 setOnCheckboxClickedListener {
-                    showCounterSelectionDialog(viewModel::appendCounterReferenceToTextToWrite)
+                    showCounterSelectionDialog { selectedCounter ->
+                        val textToWrite = textField.text.toString().appendCounterReference(
+                            counterName = selectedCounter,
+                            atIndex = textField.selectionEnd,
+                        )
+
+                        viewModel.setTextToWrite(textToWrite)
+                        setTextValue(value = textToWrite, force = true)
+                    }
                 }
             }
             hideSoftInputOnFocusLoss(fieldTextToWrite.textField)
@@ -136,11 +147,7 @@ class SetTextDialog(
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { viewModel.name.collect(viewBinding.fieldName::setText) }
-                launch { viewModel.nameError.collect(viewBinding.fieldName::setError)}
-                launch { viewModel.textToWrite.collect(viewBinding.fieldTextToWrite::setTextValue) }
-                launch { viewModel.validateInput.collect(::updateValidateInput) }
-                launch { viewModel.isValidAction.collect(::updateSaveButton) }
+                launch { viewModel.uiState.collect(::onUiStateUpdated) }
             }
         }
     }
@@ -168,21 +175,25 @@ class SetTextDialog(
         super.back()
     }
 
-    private fun updateSaveButton(isValidCondition: Boolean) {
-        viewBinding.layoutTopBar.setButtonEnabledState(DialogNavigationButton.SAVE, isValidCondition)
-    }
+    private fun onUiStateUpdated(uiState: SetTextUiState?) {
+        uiState ?: return
 
-    private fun updateValidateInput(validateInput: Boolean) {
-        viewBinding.fieldValidateText.apply {
-            setChecked(validateInput)
-            setDescription(if (validateInput) 1 else 0)
+        viewBinding.apply {
+            layoutTopBar.setButtonEnabledState(DialogNavigationButton.SAVE, uiState.canBeSaved)
+
+            fieldName.setText(uiState.name)
+            fieldTextToWrite.setTextValue(uiState.textToWrite)
+            viewBinding.fieldValidateText.apply {
+                setChecked(uiState.validateInput)
+                setDescription(if (uiState.validateInput) 1 else 0)
+            }
         }
     }
 
     private fun showCounterSelectionDialog(onCounterSelected: (String) -> Unit) {
         overlayManager.navigateTo(
             context = context,
-            newOverlay = CounterNameSelectionDialog(onCounterSelected),
+            newOverlay = CounterSelectionDialog(onCounterSelected),
             hideCurrent = true,
         )
     }

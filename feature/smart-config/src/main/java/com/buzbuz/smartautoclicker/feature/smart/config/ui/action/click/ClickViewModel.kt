@@ -24,32 +24,28 @@ import android.view.View
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
 
-import com.buzbuz.smartautoclicker.core.domain.IRepository
-import com.buzbuz.smartautoclicker.core.domain.ext.getConditionBitmap
+import com.buzbuz.smartautoclicker.core.display.config.DisplayConfigManager
 import com.buzbuz.smartautoclicker.core.domain.model.AND
-import com.buzbuz.smartautoclicker.core.domain.model.OR
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
-import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
-import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewsManager
-import com.buzbuz.smartautoclicker.core.ui.monitoring.MonitoredViewType
+import com.buzbuz.smartautoclicker.core.domain.model.action.position.Position
+import com.buzbuz.smartautoclicker.core.domain.model.event.Event
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.MonitoredViewsManager
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredViewType
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.toUiImageCondition
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.condition.GetImageConditionBitmapJobUseCase
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action.getOffsetDescription
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.toPositionUiState
 import com.buzbuz.smartautoclicker.feature.smart.config.utils.getEventConfigPreferences
-import com.buzbuz.smartautoclicker.feature.smart.config.utils.getImageConditionBitmap
 import com.buzbuz.smartautoclicker.feature.smart.config.utils.putClickPressDurationConfig
-import dagger.hilt.android.qualifiers.ApplicationContext
 
-import kotlinx.coroutines.Dispatchers
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -57,16 +53,19 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 import androidx.core.content.edit
+import com.buzbuz.smartautoclicker.core.domain.model.action.position.CoordinatesValue
+import kotlin.time.Duration.Companion.milliseconds
+
 
 @OptIn(FlowPreview::class)
 class ClickViewModel @Inject constructor(
     @ApplicationContext context: Context,
-    private val bitmapRepository: BitmapRepository,
+    private val getImageConditionBitmapJobUseCase: GetImageConditionBitmapJobUseCase,
+    private val displayConfigManager: DisplayConfigManager,
     private val editionRepository: EditionRepository,
     private val monitoredViewsManager: MonitoredViewsManager,
 ) : ViewModel() {
@@ -87,65 +86,34 @@ class ClickViewModel @Inject constructor(
     /** Tells if the user is currently editing an action. If that's not the case, dialog should be closed. */
     val isEditingAction: Flow<Boolean> = editionRepository.isEditingAction
         .distinctUntilChanged()
-        .debounce(1000)
+        .debounce(1000.milliseconds)
 
-    /** The name of the click. */
-    val name: Flow<String?> = configuredClick
-        .map { it.name }
-        .take(1)
-    /** Tells if the action name is valid or not. */
-    val nameError: Flow<Boolean> = configuredClick
-        .map { it.name?.isEmpty() ?: true }
+    val uiState: StateFlow<ClickUiState?> = combine(
+        configuredClick,
+        editionRepository.editionState.editedEventState,
+        editionRepository.editionState.editedActionState,
+        editionRepository.editionState.editedEventScreenConditionsState,
+    ) { click, event, actionState, conditionsState ->
 
-    /** The duration between the press and release of the click in milliseconds. */
-    val pressDuration: Flow<String?> = configuredClick
-        .map { it.pressDuration?.toString() }
-        .take(1)
-    /** Tells if the press duration value is valid or not. */
-    val pressDurationError: Flow<Boolean> = configuredClick
-        .map { (it.pressDuration ?: -1) <= 0 }
-
-    val availableConditions: StateFlow<List<UiImageCondition>> = editionRepository.editionState.editedEventImageConditionsState
-        .map { editedConditions ->
-            editedConditions.value?.filter { it.shouldBeDetected }
-                ?.map {
-                    it.toUiImageCondition(
-                        context = context,
-                        shortThreshold = true,
-                        inError = !it.isComplete(),
-                    )
-                }
-                ?: emptyList()
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    val positionStateUi: Flow<ClickPositionUiState?> =
-        combine(editionRepository.editionState.editedEventState, configuredClick) { event, click ->
-            val evt = event.value ?: return@combine null
-
-            when {
-                evt is TriggerEvent ->
-                    context.getUserSelectedClickPositionState(click, forced = true)
-
-                evt is ImageEvent && click.positionType == Click.PositionType.USER_SELECTED ->
-                    context.getUserSelectedClickPositionState(click, forced = false)
-
-                evt is ImageEvent && click.positionType == Click.PositionType.ON_DETECTED_CONDITION && event.value.conditionOperator == OR ->
-                    context.getOnConditionWithOrPositionState(click)
-
-                evt is ImageEvent && click.positionType == Click.PositionType.ON_DETECTED_CONDITION && event.value.conditionOperator == AND ->
-                    context.getOnConditionWithAndPositionState(evt, click)
-
-                else -> null
-            }
-        }.flowOn(Dispatchers.IO).distinctUntilChanged()
-
-    /** Tells if the configured click is valid and can be saved. */
-    val isValidAction: Flow<Boolean> = editionRepository.editionState.editedActionState
-        .map { it.canBeSaved }
+        val evt = event.value ?: return@combine null
+        click.toDialogUiState(
+            context = context,
+            event = evt,
+            hasUnsavedModifications = actionState.hasChanged,
+            canBeSaved = actionState.canBeSaved,
+            availableConditions = conditionsState.value?.filter { it.shouldBeDetected } ?: emptyList(),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun getEditedClick(): Click? =
-        editionRepository.editionState.getEditedAction()
+        editionRepository.editionState.getEditedAction<Click>()
+
+    fun getConditionBitmap(condition: ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit): Job =
+        getImageConditionBitmapJobUseCase(viewModelScope, condition, onBitmapLoaded)
+
+    /** True if the user must pick the condition to click on, false if it is the first detected one. */
+    fun shouldSelectCondition(): Boolean =
+        editionRepository.editionState.getEditedEvent()?.conditionOperator == AND
 
     fun hasUnsavedModifications(): Boolean =
         editedActionHasChanged.value
@@ -160,21 +128,53 @@ class ClickViewModel @Inject constructor(
         }
     }
 
-    /** Set if this click should be made on the detected condition. */
-    fun setClickOnCondition(newType: Click.PositionType) {
-        editionRepository.editionState.getEditedAction<Click>()?.let { click ->
-            editionRepository.updateEditedAction(click.copy(positionType = newType))
-        }
-    }
-
     /**
      * Set the position of the click.
      * @param position the new position.
      */
     fun setPosition(position: Point) {
+        updateClickPosition(
+            x = CoordinatesValue.Literal(position.x),
+            y = CoordinatesValue.Literal(position.y),
+        )
+    }
+
+    /** Set the x coordinate of the click to a literal value. */
+    fun setPositionX(newXValue: String) {
+        updateClickPosition(x = CoordinatesValue.Literal(newXValue.toIntOrNull() ?: 0))
+    }
+
+    /** Set the y coordinate of the click to a literal value. */
+    fun setPositionY(newYValue: String) {
+        updateClickPosition(y = CoordinatesValue.Literal(newYValue.toIntOrNull() ?: 0))
+    }
+
+    /** Set the x coordinate of the click to the value of a counter. */
+    fun setPositionXCounter(counterName: String) {
+        updateClickPosition(x = CoordinatesValue.Counter(counterName))
+    }
+
+    /** Set the y coordinate of the click to the value of a counter. */
+    fun setPositionYCounter(counterName: String) {
+        updateClickPosition(y = CoordinatesValue.Counter(counterName))
+    }
+
+    /** Click on the condition detected by the parent event, whichever it is. */
+    fun setClickOnDetectedCondition() {
         editionRepository.editionState.getEditedAction<Click>()?.let { click ->
-            editionRepository.updateEditedAction(click.copy(position = position))
+            editionRepository.updateEditedAction(
+                click.copy(position = Position.Condition(conditionId = null))
+            )
         }
+    }
+
+    /** Stop clicking on a condition and go back to a click on a position. */
+    fun removeClickOnCondition() {
+        val displaySize = displayConfigManager.displayConfig.sizePx
+        updateClickPosition(
+            x = CoordinatesValue.Literal(displaySize.x / 2),
+            y = CoordinatesValue.Literal(displaySize.y / 2),
+        )
     }
 
     /**
@@ -187,20 +187,46 @@ class ClickViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Get the bitmap corresponding to a condition.
-     * Loading is async and the result notified via the onBitmapLoaded argument.
-     *
-     * @param condition the condition to load the bitmap of.
-     * @param onBitmapLoaded the callback notified upon completion.
-     */
-    fun getConditionBitmap(condition: ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit): Job =
-        getImageConditionBitmap(bitmapRepository, condition, onBitmapLoaded)
+    /** The offset to apply to the click position, defaulting to no offset at all. */
+    fun getClickOffset(): Position.Coordinates =
+        editionRepository.editionState.getEditedAction<Click>()?.offset as? Position.Coordinates
+            ?: NO_CLICK_OFFSET
+
+    /** Set the offset to apply to the click position. */
+    fun setClickOffset(offset: Position.Coordinates) {
+        editionRepository.editionState.getEditedAction<Click>()?.let { click ->
+            editionRepository.updateEditedAction(click.copy(offset = offset))
+        }
+    }
 
     /** Set the condition to click on when the events conditions are fulfilled. */
-    fun setConditionToBeClicked(condition: ImageCondition) {
+    fun setConditionToBeClicked(condition: ScreenCondition) {
         editionRepository.editionState.getEditedAction<Click>()?.let { click ->
-            editionRepository.updateEditedAction(click.copy(clickOnConditionId = condition.id))
+            editionRepository.updateEditedAction(
+                click.copy(position = Position.Condition(conditionId = condition.id))
+            )
+        }
+    }
+
+    /**
+     * Update the click position, switching it back to a user selected position if it was on a condition.
+     * A null coordinate keeps its current value, or defaults to 0 if the click had no coordinates yet.
+     */
+    private fun updateClickPosition(
+        x: CoordinatesValue? = null,
+        y: CoordinatesValue? = null,
+    ) {
+        editionRepository.editionState.getEditedAction<Click>()?.let { click ->
+            val coordinates = click.position as? Position.Coordinates
+
+            editionRepository.updateEditedAction(
+                click.copy(
+                    position = Position.Coordinates(
+                        x = x ?: coordinates?.x ?: CoordinatesValue.Literal(0),
+                        y = y ?: coordinates?.y ?: CoordinatesValue.Literal(0),
+                    ),
+                )
+            )
         }
     }
 
@@ -211,10 +237,10 @@ class ClickViewModel @Inject constructor(
         }
     }
 
-    fun monitorViews(onConditionTypeView: View, selectPositionFieldView: View, saveButton: View) {
+    fun monitorViews(selectConditionButton: View, selectPositionButton: View, saveButton: View) {
         monitoredViewsManager.apply {
-            attach(MonitoredViewType.CLICK_DIALOG_FIELD_POSITION_TYPE_ITEM_ON_CONDITION, onConditionTypeView)
-            attach(MonitoredViewType.CLICK_DIALOG_FIELD_SELECT_POSITION_OR_CONDITION, selectPositionFieldView)
+            attach(MonitoredViewType.CLICK_DIALOG_BUTTON_CONDITION, selectConditionButton)
+            attach(MonitoredViewType.CLICK_DIALOG_BUTTON_POSITION, selectPositionButton)
             attach(MonitoredViewType.CLICK_DIALOG_BUTTON_SAVE, saveButton)
         }
     }
@@ -222,74 +248,44 @@ class ClickViewModel @Inject constructor(
     fun stopViewMonitoring() {
         monitoredViewsManager.apply {
             detach(MonitoredViewType.CLICK_DIALOG_BUTTON_SAVE)
-            detach(MonitoredViewType.CLICK_DIALOG_FIELD_SELECT_POSITION_OR_CONDITION)
-            detach(MonitoredViewType.CLICK_DIALOG_FIELD_POSITION_TYPE_ITEM_ON_CONDITION)
+            detach(MonitoredViewType.CLICK_DIALOG_BUTTON_POSITION)
+            detach(MonitoredViewType.CLICK_DIALOG_BUTTON_CONDITION)
         }
     }
 
-    private fun Context.getUserSelectedClickPositionState(click: Click, forced: Boolean): ClickPositionUiState =
-        ClickPositionUiState(
-            positionType = Click.PositionType.USER_SELECTED,
-            isTypeFieldVisible = !forced,
-            isSelectorEnabled = true,
-            selectorTitle = getString(R.string.field_click_position_title),
-            selectorDescription =
-                if (click.position == null) getString(R.string.generic_select_the_position)
-                else getString(R.string.field_click_position_desc, click.position?.x ?: 0, click.position?.y ?: 0),
-            isClickOffsetEnabled = false,
-            isClickOffsetVisible = !forced,
-            clickOffsetDescription = getClickOffsetString(click),
+    private fun Click.toDialogUiState(
+        context: Context,
+        event: Event,
+        availableConditions: List<ScreenCondition>,
+        hasUnsavedModifications: Boolean,
+        canBeSaved: Boolean,
+    ) : ClickUiState {
+        val positionState = ClickPositionUiState(
+            position = toPositionUiState(editionRepository),
+            isConditionSelectionVisible = event is ScreenEvent,
+            isClickOffsetVisible = event is ScreenEvent,
+            clickOffsetDescription = context.getClickOffsetString(this),
         )
 
-    private fun Context.getOnConditionWithOrPositionState(click: Click): ClickPositionUiState =
-        ClickPositionUiState(
-            positionType = Click.PositionType.ON_DETECTED_CONDITION,
-            isTypeFieldVisible = true,
-            isSelectorEnabled = false,
-            selectorTitle = getString(R.string.field_condition_selection_title_or_operator),
-            selectorDescription = getString(R.string.field_condition_selection_desc_or_operator),
-            isClickOffsetVisible = true,
-            isClickOffsetEnabled = true,
-            clickOffsetDescription = getClickOffsetString(click),
-        )
-
-    private suspend fun Context.getOnConditionWithAndPositionState(event: ImageEvent, click: Click): ClickPositionUiState {
-        val conditionToClick = event.conditions.find { condition -> click.clickOnConditionId == condition.id }
-        val conditionBitmap = conditionToClick?.let { condition -> bitmapRepository.getConditionBitmap(condition) }
-
-        return ClickPositionUiState(
-            positionType = Click.PositionType.ON_DETECTED_CONDITION,
-            isTypeFieldVisible = true,
-            isSelectorEnabled = availableConditions.value.isNotEmpty(),
-            selectorTitle = getString(R.string.field_condition_selection_title_and_operator),
-            selectorDescription =
-                if (conditionToClick == null || conditionBitmap == null) getString(R.string.field_condition_selection_desc_and_operator_not_found)
-                else getString(R.string.field_condition_selection_desc_and_operator, conditionToClick.name),
-            selectorBitmap = conditionBitmap,
-            isClickOffsetVisible = true,
-            isClickOffsetEnabled = true,
-            clickOffsetDescription = getClickOffsetString(click),
+        return ClickUiState(
+            canBeSaved = canBeSaved,
+            hasUnsavedModifications = hasUnsavedModifications,
+            name = name,
+            nameError = name?.isEmpty() ?: true,
+            pressDuration = pressDuration?.toString() ?: "1",
+            pressDurationError = (pressDuration ?: -1) <= 0,
+            positionState = positionState,
+            availableConditions = availableConditions,
         )
     }
 
     private fun Context.getClickOffsetString(click: Click): String {
-        val offset =
-            if (click.positionType == Click.PositionType.ON_DETECTED_CONDITION) click.clickOffset
-            else null
-
-        return offset?.let { getString(R.string.field_click_offset_desc, it.x, it.y) }
+        return click.offset?.let { getOffsetDescription(it.toPositionUiState(editionRepository)) }
             ?: getString(R.string.field_click_offset_desc_none)
     }
 }
 
-data class ClickPositionUiState(
-    val positionType: Click.PositionType,
-    val isTypeFieldVisible: Boolean,
-    val isClickOffsetVisible: Boolean,
-    val isClickOffsetEnabled: Boolean,
-    val clickOffsetDescription: String? = null,
-    val isSelectorEnabled: Boolean,
-    val selectorTitle: String,
-    val selectorDescription: String?,
-    val selectorBitmap: Bitmap? = null,
+private val NO_CLICK_OFFSET = Position.Coordinates(
+    x = CoordinatesValue.Literal(0),
+    y = CoordinatesValue.Literal(0),
 )

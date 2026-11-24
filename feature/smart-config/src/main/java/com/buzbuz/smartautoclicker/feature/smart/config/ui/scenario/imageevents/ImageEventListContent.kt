@@ -31,13 +31,13 @@ import com.buzbuz.smartautoclicker.core.common.overlays.dialog.implementation.na
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.implementation.navbar.viewModels
 import com.buzbuz.smartautoclicker.core.ui.bindings.lists.setEmptyText
 import com.buzbuz.smartautoclicker.core.ui.bindings.lists.updateState
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.EventDialog
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.copy.EventCopyDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.copy.event.EventCopyDialog
 import com.buzbuz.smartautoclicker.core.ui.databinding.IncludeLoadableListBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.UiImageEvent
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.event.UiImageEvent
 
 import kotlinx.coroutines.launch
 
@@ -107,17 +107,17 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
         }
     }
 
-    private fun onEventItemClicked(event: ImageEvent) {
+    private fun onEventItemClicked(event: ScreenEvent) {
         debounceUserInteraction {
             showEventConfigDialog(event)
         }
     }
 
     private fun onEventItemBound(index: Int, eventItemView: View?) {
-        if (index != 0) return
+        if (index > 3) return
 
-        if (eventItemView != null) viewModel.monitorFirstEventView(eventItemView)
-        else viewModel.stopViewMonitoring()
+        if (eventItemView != null) viewModel.monitorEventView(index, eventItemView)
+        else viewModel.stopEventViewMonitoring(index)
     }
 
     private fun updateEventList(newItems: List<UiImageEvent>?) {
@@ -137,13 +137,16 @@ class ImageEventListContent(appContext: Context) : NavBarDialogContent(appContex
             context = context,
             newOverlay = EventCopyDialog(
                 requestTriggerEvents = false,
-                onEventSelected = { event -> showEventConfigDialog(viewModel.createNewEvent(context, event as ImageEvent)) },
+                onEventsSelected = { events ->
+                    if (events.size != 1) return@EventCopyDialog
+                    (events[0] as? ScreenEvent)?.let { screenEvent ->  showEventConfigDialog(screenEvent) }
+                },
             ),
         )
     }
 
     /** Opens the dialog allowing the user to add a new event. */
-    private fun showEventConfigDialog(item: ImageEvent) {
+    private fun showEventConfigDialog(item: ScreenEvent) {
         viewModel.startEventEdition(item)
 
         dialogController.overlayManager.navigateTo(

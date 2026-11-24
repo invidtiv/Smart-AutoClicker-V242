@@ -20,11 +20,9 @@ import android.os.Build
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 
-import com.buzbuz.smartautoclicker.core.database.CLICK_DATABASE_VERSION
+import com.buzbuz.smartautoclicker.core.database.DATABASE_VERSION
 import com.buzbuz.smartautoclicker.core.database.entity.*
 import com.buzbuz.smartautoclicker.core.database.utils.encodeToJsonObject
-
-import kotlinx.serialization.json.*
 
 import org.junit.Assert.*
 import org.junit.Test
@@ -40,12 +38,12 @@ class DeserializerTests {
     private companion object {
 
         private val DEFAULT_COMPLETE_SCENARIO = CompleteScenario(
-            scenario = ScenarioEntity(1, "Scenario", 600, false),
+            scenario = ScenarioEntity(1, "Scenario", 600, 0.0, false),
             events = listOf(
                 CompleteEventEntity(
                     event = EventEntity(1, 1, "Event", 1, 0, true, EventType.IMAGE_EVENT),
                     conditions = listOf(
-                        ConditionEntity(1, 1, "Condition", ConditionType.ON_IMAGE_DETECTED, 0, "/toto/tutu", 1, 2, 3, 4, 5, 1, true)
+                        ConditionEntity(1, 1, "Condition", ConditionType.ON_IMAGE_DETECTED, 0, true, "/toto/tutu", 1, 2, 3, 4, 5, 1)
                     ),
                     actions = listOf(
                         CompleteActionEntity(
@@ -53,6 +51,7 @@ class DeserializerTests {
                                 isAdvanced = false, isBroadcast = false, intentAction = "org.action", flags = 0,
                                 componentName = "org.action/org.action.TOTO",
                             ),
+                            gestureFingers = emptyList(),
                             intentExtras = listOf(
                                 IntentExtraEntity(1, 1, IntentExtraType.BOOLEAN, "ExtraKey", "true")
                             ),
@@ -63,6 +62,7 @@ class DeserializerTests {
                     )
                 )
             ),
+            counters = emptyList()
         )
     }
 
@@ -73,7 +73,7 @@ class DeserializerTests {
 
     @Test
     fun deserialization_invalidVersion_higher() {
-        assertNull(DeserializerFactory.create(CLICK_DATABASE_VERSION + 1))
+        assertNull(DeserializerFactory.create(DATABASE_VERSION + 1))
     }
 
     @Test
@@ -82,7 +82,7 @@ class DeserializerTests {
         val jsonScenario = DEFAULT_COMPLETE_SCENARIO.encodeToJsonObject()
 
         // When
-        val deserializedScenario = DeserializerFactory.create(CLICK_DATABASE_VERSION)
+        val deserializedScenario = DeserializerFactory.create(DATABASE_VERSION)
             ?.deserializeCompleteScenario(jsonScenario)
 
         // Then

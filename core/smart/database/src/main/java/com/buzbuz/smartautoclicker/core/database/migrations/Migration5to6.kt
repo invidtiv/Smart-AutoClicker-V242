@@ -51,8 +51,10 @@ object Migration5to6 : Migration(5, 6) {
             getSQLiteTableReference(ACTION_TABLE).apply {
                 alterTableAddColumn(actionClickOnConditionColumn)
 
-                forEachRow(null, actionIdColumn, actionTypeColumn) { actionId, actionType ->
-                    if (ActionType.valueOf(actionType) == ActionType.CLICK)
+                forEachRow(null, columnA = actionIdColumn, columnB = actionTypeColumn) { actionId, actionType ->
+                    if (actionId == null || actionType == null) return@forEachRow
+
+                    if (actionType == ActionType.CLICK.name)
                         updateClickOnCondition(actionId, 0)
                 }
             }

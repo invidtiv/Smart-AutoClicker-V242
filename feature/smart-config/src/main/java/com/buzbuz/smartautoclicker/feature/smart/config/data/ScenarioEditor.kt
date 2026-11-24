@@ -18,13 +18,14 @@ package com.buzbuz.smartautoclicker.feature.smart.config.data
 
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.condition.Condition
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.feature.smart.config.data.events.EventsEditor
-import com.buzbuz.smartautoclicker.feature.smart.config.data.events.ImageEventsEditor
+import com.buzbuz.smartautoclicker.feature.smart.config.data.events.ScreenEventsEditor
 import com.buzbuz.smartautoclicker.feature.smart.config.data.events.TriggerEventsEditor
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.model.EditedElementState
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.model.EditedListState
@@ -42,6 +43,7 @@ internal class ScenarioEditor {
 
     private val referenceScenario: MutableStateFlow<Scenario?> = MutableStateFlow(null)
     private val _editedScenario: MutableStateFlow<Scenario?> = MutableStateFlow(null)
+
     private val _currentEventEditor: MutableStateFlow<EventsEditor<Event, Condition>?> = MutableStateFlow(null)
 
     val editedScenario: StateFlow<Scenario?> = _editedScenario
@@ -55,10 +57,14 @@ internal class ScenarioEditor {
         EditedElementState(edit, hasChanged, canBeSaved)
     }
 
-    private val imageEventsEditor = ImageEventsEditor(::deleteAllReferencesToEvent, editedScenario)
+    private val imageEventsEditor = ScreenEventsEditor(::deleteAllReferencesToEvent, editedScenario)
     private val triggerEventsEditor = TriggerEventsEditor(::deleteAllReferencesToEvent, editedScenario)
+    private val counterListEditor = CountersEditor()
 
     val currentEventEditor: StateFlow<EventsEditor<Event, Condition>?> = _currentEventEditor
+
+    val allEditedCounters: StateFlow<List<Counter>?> = counterListEditor.editedList
+    val editedCountersListState: Flow<EditedListState<Counter>> = counterListEditor.listState
 
     val allEditedEvents: Flow<List<Event>> =
         combine(imageEventsEditor.allEditedItems, triggerEventsEditor.allEditedItems) { imageEvent, triggerEvents ->
@@ -72,24 +78,26 @@ internal class ScenarioEditor {
         eventsEditor?.editedItem ?: emptyFlow()
     }
 
-    val editedImageEventListState: Flow<EditedListState<ImageEvent>> = imageEventsEditor.listState
-    val editedImageEventState: Flow<EditedElementState<ImageEvent>> = imageEventsEditor.editedItemState
+    val editedScreenEventListState: Flow<EditedListState<ScreenEvent>> = imageEventsEditor.listState
+    val editedScreenEventState: Flow<EditedElementState<ScreenEvent>> = imageEventsEditor.editedItemState
 
     val editedTriggerEventListState: Flow<EditedListState<TriggerEvent>> = triggerEventsEditor.listState
     val editedTriggerEventState: Flow<EditedElementState<TriggerEvent>> = triggerEventsEditor.editedItemState
 
-    fun startEdition(scenario: Scenario, imageEvents: List<ImageEvent>, triggerEvents: List<TriggerEvent>) {
+
+    fun startEdition(scenario: Scenario, screenEvents: List<ScreenEvent>, triggerEvents: List<TriggerEvent>, counters: List<Counter>) {
         referenceScenario.value = scenario
         _editedScenario.value = scenario
 
-        imageEventsEditor.startEdition(imageEvents)
+        counterListEditor.startEdition(counters)
+        imageEventsEditor.startEdition(screenEvents)
         triggerEventsEditor.startEdition(triggerEvents)
     }
 
     @Suppress("UNCHECKED_CAST")
     fun startEventEdition(event: Event) {
         _currentEventEditor.value = when (event) {
-            is ImageEvent -> imageEventsEditor
+            is ScreenEvent -> imageEventsEditor
             is TriggerEvent -> triggerEventsEditor
         } as EventsEditor<Event, Condition>
 
@@ -102,8 +110,8 @@ internal class ScenarioEditor {
     fun updateActionsOrder(actions: List<Action>) =
         currentEventEditor.value?.actionsEditor?.updateList(actions)
 
-    fun updateImageConditionsOrder(imageConditions: List<ImageCondition>) =
-        currentEventEditor.value?.conditionsEditor?.updateList(imageConditions)
+    fun updateScreenConditionsOrder(screenConditions: List<ScreenCondition>) =
+        currentEventEditor.value?.conditionsEditor?.updateList(screenConditions)
 
     fun upsertEditedEvent() =
         currentEventEditor.value?.upsertEditedItem()
@@ -119,6 +127,7 @@ internal class ScenarioEditor {
     fun stopEdition() {
         imageEventsEditor.stopEdition()
         triggerEventsEditor.stopEdition()
+        counterListEditor.stopEdition()
 
         referenceScenario.value = null
         _editedScenario.value = null
@@ -129,20 +138,39 @@ internal class ScenarioEditor {
         _editedScenario.value = item
     }
 
-    fun updateImageEventsOrder(newEvents: List<ImageEvent>) {
+    fun getCounter(name: String): Counter? =
+        counterListEditor.getCounter(name)
+
+    fun addCounter(item: Counter) {
+        counterListEditor.addCounter(item)
+    }
+
+    fun updateCounter(item: Counter) {
+        counterListEditor.updateCounter(item)
+    }
+
+    fun deleteCounter(item: Counter) {
+        counterListEditor.deleteEditedCounter(item)
+    }
+
+    fun saveCountersEditionAsReference() {
+        counterListEditor.saveEditionAsReference()
+    }
+
+    fun updateImageEventsOrder(newEvents: List<ScreenEvent>) {
         imageEventsEditor.updateList(newEvents)
     }
 
     fun getAllEditedEvents(): List<Event> = buildList {
-        imageEventsEditor.editedList.value?.let { addAll(it) }
-        triggerEventsEditor.editedList.value?.let { addAll(it) }
+        addAll(imageEventsEditor.getAllEditedItems())
+        addAll(triggerEventsEditor.getAllEditedItems())
     }
 
-    fun getEditedEvent(): Event? =
-        currentEventEditor.value?.editedItem?.value
+    fun getAllEditedCounters(): List<Counter> =
+        counterListEditor.editedList.value ?: emptyList()
 
     fun getEditedImageEventsCount(): Int =
-        imageEventsEditor.editedList.value?.size ?: 0
+        imageEventsEditor.getAllEditedItems().size
 
     private fun deleteAllReferencesToEvent(event: Event) {
         imageEventsEditor.deleteAllEventToggleReferencing(event)

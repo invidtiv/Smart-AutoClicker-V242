@@ -21,8 +21,8 @@ import android.content.Intent
 import com.buzbuz.smartautoclicker.core.base.Dumpable
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import kotlinx.coroutines.flow.Flow
@@ -44,9 +44,6 @@ interface SmartProcessingRepository : Dumpable {
     /** State of the scenario processing.*/
     val detectionState: Flow<DetectionState>
 
-
-    /** @return the unique identifier of the scenario that will be/is processed. */
-    fun getScenarioId(): Identifier?
 
     /** @return true if the processing is currently running ([DetectionState.DETECTING]), false if not. */
     fun isRunning(): Boolean
@@ -102,22 +99,22 @@ interface SmartProcessingRepository : Dumpable {
     fun stopScreenRecord()
 
     /**
-     * Creates a dedicated scenario containing only the [ImageEvent] to be tested.
+     * Creates a dedicated scenario containing only the [ScreenEvent] to be tested.
      *
      * @param context the Android context.
      * @param scenario the original scenario containing the event to test
      * @param event the event to be tested.
      */
-    fun tryEvent(context: Context, scenario: Scenario, event: ImageEvent)
+    suspend fun tryEvent(context: Context, scenario: Scenario, event: ScreenEvent)
 
     /**
-     * Creates a dedicated scenario containing only an [ImageEvent] with the [ImageCondition] to be tested.
+     * Creates a dedicated scenario containing only an [ScreenEvent] with the [ScreenCondition] to be tested.
      *
      * @param context the Android context.
      * @param scenario the original scenario containing the condition to test
      * @param condition the condition to be tested.
      */
-    fun tryImageCondition(context: Context, scenario: Scenario, condition: ImageCondition)
+    suspend fun tryScreenCondition(context: Context, scenario: Scenario, condition: ScreenCondition)
 
     /**
      * Creates a dedicated scenario containing only an Event with the [Action] to be tested.
@@ -126,5 +123,5 @@ interface SmartProcessingRepository : Dumpable {
      * @param scenario the original scenario containing the condition to test
      * @param action the action to be tested.
      */
-    fun tryAction(context: Context,  scenario: Scenario, action: Action)
+    suspend fun tryAction(context: Context,  scenario: Scenario, action: Action)
 }

@@ -23,22 +23,22 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
-import com.buzbuz.smartautoclicker.feature.smart.config.databinding.ItemImageConditionListBinding
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
+import com.buzbuz.smartautoclicker.feature.smart.config.databinding.ItemScreenConditionListBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.bindings.bind
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.condition.UiScreenCondition
 
 import kotlinx.coroutines.Job
 
 
 internal class EventImageConditionsAdapter(
     private val itemClickedListener: (index: Int) -> Unit,
-    private val bitmapProvider: (ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
-) : ListAdapter<UiImageCondition, EventImageConditionViewHolder>(ImageConditionDiffUtilCallback) {
+    private val bitmapProvider: (ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
+) : ListAdapter<UiScreenCondition, EventImageConditionViewHolder>(ImageConditionDiffUtilCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): EventImageConditionViewHolder =
         EventImageConditionViewHolder(
-            ItemImageConditionListBinding.inflate(LayoutInflater.from(parent.context), parent, false),
+            ItemScreenConditionListBinding.inflate(LayoutInflater.from(parent.context), parent, false),
             bitmapProvider,
             itemClickedListener,
         )
@@ -53,17 +53,18 @@ internal class EventImageConditionsAdapter(
 }
 
 internal class EventImageConditionViewHolder (
-    private val viewBinding: ItemImageConditionListBinding,
-    private val bitmapProvider: (ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
+    private val viewBinding: ItemScreenConditionListBinding,
+    private val bitmapProvider: (ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
     private val itemClickedListener: (index: Int) -> Unit,
 ): ViewHolder(viewBinding.root) {
 
     /** Job for the loading of the condition bitmap. Null until bound. */
     private var bitmapLoadingJob: Job? = null
 
-    fun onBind(condition: UiImageCondition) {
+    fun onBind(uiCondition: UiScreenCondition) {
+
         bitmapLoadingJob?.cancel()
-        bitmapLoadingJob = viewBinding.cardImageCondition.bind(condition, bitmapProvider) {
+        bitmapLoadingJob = viewBinding.cardImageCondition.bind(uiCondition, bitmapProvider) {
             itemClickedListener(bindingAdapterPosition)
         }
     }
@@ -74,9 +75,9 @@ internal class EventImageConditionViewHolder (
     }
 }
 
-internal object ImageConditionDiffUtilCallback: DiffUtil.ItemCallback<UiImageCondition>() {
-    override fun areItemsTheSame(oldItem: UiImageCondition, newItem: UiImageCondition): Boolean =
+internal object ImageConditionDiffUtilCallback: DiffUtil.ItemCallback<UiScreenCondition>() {
+    override fun areItemsTheSame(oldItem: UiScreenCondition, newItem: UiScreenCondition): Boolean =
         oldItem.condition.id == newItem.condition.id
-    override fun areContentsTheSame(oldItem: UiImageCondition, newItem: UiImageCondition): Boolean =
+    override fun areContentsTheSame(oldItem: UiScreenCondition, newItem: UiScreenCondition): Boolean =
         oldItem == newItem
 }

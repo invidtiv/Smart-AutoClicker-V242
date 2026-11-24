@@ -19,6 +19,8 @@ package com.buzbuz.smartautoclicker.core.domain
 import android.util.Log
 import com.buzbuz.smartautoclicker.core.base.FILE_EXTENSION_PNG
 
+import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
+import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.IO
 import com.buzbuz.smartautoclicker.core.base.extensions.mapList
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
@@ -28,18 +30,24 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.action.mapper.toDomain
 import com.buzbuz.smartautoclicker.core.domain.model.condition.Condition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.toDomain
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
+import com.buzbuz.smartautoclicker.core.domain.model.counter.toDomain
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
-import com.buzbuz.smartautoclicker.core.domain.model.event.toDomainImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.toDomainScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.toDomainTriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.toDomain
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.max
 
@@ -49,30 +57,46 @@ import kotlin.math.max
  * the application data folder.
  */
 internal class Repository @Inject internal constructor(
+    @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
     private val dataSource: ScenarioDataSource,
     private val bitmapRepository: BitmapRepository,
 ): IRepository {
 
-    override val isTutorialModeEnabled: Flow<Boolean> =
-        dataSource.isTutorialModeEnabled
+    private val coroutineScopeIo: CoroutineScope =
+        CoroutineScope(SupervisorJob() + ioDispatcher)
 
-    override val scenarios: Flow<List<Scenario>> =
-        dataSource.scenarios.mapList { it.toDomain() }
+    override val scenarios: Flow<List<Scenario>>
+        get() = dataSource.scenarios().mapList { it.toDomain() }
 
-    override val allImageEvents: Flow<List<ImageEvent>> =
-        dataSource.allImageEvents.mapList { it.toDomainImageEvent() }
+    override val allScreenEvents: Flow<List<ScreenEvent>>
+        get() = dataSource.allImageEvents().mapList { it.toDomainScreenEvent() }
 
-    override val allTriggerEvents: Flow<List<TriggerEvent>> =
-        dataSource.allTriggerEvents.mapList { it.toDomainTriggerEvent() }
+    override val allTriggerEvents: Flow<List<TriggerEvent>>
+        get() = dataSource.allTriggerEvents().mapList { it.toDomainTriggerEvent() }
 
-    override val allConditions: Flow<List<Condition>> =
-        dataSource.getAllConditions().mapList { it.toDomain() }
+    override val allConditions: Flow<List<Condition>>
+        get() = dataSource.getAllConditions().mapList { it.toDomain() }
 
-    override val allActions: Flow<List<Action>> =
-        dataSource.getAllActions().mapList { it.toDomain() }
+    override val allActions: Flow<List<Action>>
+        get() = dataSource.getAllActions().mapList { it.toDomain() }
 
-    override val legacyConditionsCount: Flow<Int> =
-        dataSource.getLegacyImageConditionsFlow()
+    override val screenEventsCount: Flow<Int>
+        get() = dataSource.screenEventsCount()
+
+    override val triggerEventsCount: Flow<Int>
+        get() = dataSource.triggerEventsCount()
+
+    override val screenConditionsCount: Flow<Int>
+        get() = dataSource.screenConditionsCount()
+
+    override val triggerConditionsCount: Flow<Int>
+        get() = dataSource.triggerConditionsCount()
+
+    override val actionsCount: Flow<Int>
+        get() = dataSource.actionsCount()
+
+    override val legacyConditionsCount: Flow<Int>
+        get() = dataSource.getLegacyImageConditionsFlow()
             .map { it.size }
             .distinctUntilChanged()
 
@@ -87,24 +111,36 @@ internal class Repository @Inject internal constructor(
         dataSource.getScenarioFlow(scenarioId).map { it?.toDomain() }
 
     override fun getEventsFlow(scenarioId: Long): Flow<List<Event>> =
-        getImageEventsFlow(scenarioId).combine(getTriggerEventsFlow(scenarioId)) { imgEvts, trigEvts ->
+        getScreenEventsFlow(scenarioId).combine(getTriggerEventsFlow(scenarioId)) { imgEvts, trigEvts ->
             buildList {
                 addAll(imgEvts)
                 addAll(trigEvts)
             }
         }
 
-    override suspend fun getImageEvents(scenarioId: Long): List<ImageEvent> =
-        dataSource.getImageEvents(scenarioId).map { it.toDomainImageEvent() }
+    override suspend fun getScreenEvents(scenarioId: Long): List<ScreenEvent> =
+        dataSource.getScreenEvents(scenarioId).map { it.toDomainScreenEvent() }
 
-    override fun getImageEventsFlow(scenarioId: Long): Flow<List<ImageEvent>> =
-        dataSource.getImageEventsFlow(scenarioId).mapList { it.toDomainImageEvent() }
+    override fun getScreenEventsFlow(scenarioId: Long): Flow<List<ScreenEvent>> =
+        dataSource.getScreenEventsFlow(scenarioId).mapList { it.toDomainScreenEvent() }
 
     override suspend fun getTriggerEvents(scenarioId: Long): List<TriggerEvent> =
         dataSource.getTriggerEvents(scenarioId).map { it.toDomainTriggerEvent() }
 
     override fun getTriggerEventsFlow(scenarioId: Long): Flow<List<TriggerEvent>> =
         dataSource.getTriggerEventsFlow(scenarioId).mapList { it.toDomainTriggerEvent() }
+
+    override fun getCountersFlow(scenarioId: Long): Flow<List<Counter>> =
+        dataSource.getCountersFlow(scenarioId).mapList { it.toDomain() }
+
+    override suspend fun getCounters(scenarioId: Long): List<Counter> =
+        dataSource.getCounters(scenarioId).map { it.toDomain() }
+
+    override suspend fun getConditionName(conditionId: Identifier): String? =
+        dataSource.getConditionName(conditionId.databaseId)
+
+    override suspend fun getEventName(eventId: Identifier): String? =
+        dataSource.getEventName(eventId.databaseId)
 
     override suspend fun addScenario(scenario: Scenario): Long =
         dataSource.addScenario(scenario)
@@ -117,38 +153,27 @@ internal class Repository @Inject internal constructor(
     }
 
     override suspend fun addScenarioCopy(completeScenario: CompleteScenario): Long? {
-        val (scenario, events) = completeScenario.toDomain(cleanIds = true)
-        return dataSource.addCompleteScenario(scenario, events, ::clearRemovedConditionsBitmaps)
+        val (scenario, events, counters) = completeScenario.toDomain(cleanIds = true)
+        return dataSource.addCompleteScenario(scenario, events, counters, ::clearRemovedConditionsBitmaps)
     }
 
-    override suspend fun addScenarioCopy(scenarioId: Long, copyName: String): Long? {
-        val (scenario, events) = dataSource.getCompleteScenario(scenarioId)
-            ?.toDomain(cleanIds = true) ?: return null
-        return dataSource.addCompleteScenario(scenario.copy(name = copyName), events, ::clearRemovedConditionsBitmaps)
+    override fun addScenarioCopy(scenarioId: Long, copyName: String, onCopyCompleted: (Boolean) -> Unit) {
+        coroutineScopeIo.launch {
+            val (scenario, events, counters) = dataSource.getCompleteScenario(scenarioId)?.toDomain(cleanIds = true) ?: run {
+                onCopyCompleted(false)
+                return@launch
+            }
+
+            dataSource.addCompleteScenario(scenario.copy(name = copyName), events, counters, ::clearRemovedConditionsBitmaps)
+            onCopyCompleted(true)
+        }
     }
 
-    override suspend fun updateScenario(scenario: Scenario, events: List<Event>): Boolean =
-        dataSource.updateScenario(scenario, events, ::clearRemovedConditionsBitmaps)
-
-    override fun startTutorialMode() {
-        Log.d(TAG, "Start tutorial mode, use tutorial database")
-        dataSource.useTutorialDatabase()
-    }
-
-    override fun stopTutorialMode() {
-        Log.d(TAG, "Stop tutorial mode, use regular database")
-        dataSource.useNormalDatabase()
-    }
-
-    override fun isTutorialModeEnabled(): Boolean =
-        dataSource.isUsingTutorialDatabase()
+    override suspend fun updateScenario(scenario: Scenario, events: List<Event>, counters: List<Counter>): Boolean =
+        dataSource.updateScenario(scenario, events, counters, ::clearRemovedConditionsBitmaps)
 
     override suspend fun migrateLegacyImageConditions(): Boolean {
-        return migrateLegacyImageConditions(false) && migrateLegacyImageConditions(true)
-    }
-
-    private suspend fun migrateLegacyImageConditions(forTutorial: Boolean): Boolean {
-        val legacyConditions = dataSource.getLegacyImageConditions(forTutorial)
+        val legacyConditions = dataSource.getLegacyImageConditions()
         Log.i(TAG, "Migrating ${legacyConditions.size} image conditions...")
 
         var success = true
@@ -176,7 +201,6 @@ internal class Repository @Inject internal constructor(
             dataSource.updateLegacyImageCondition(
                 condition = conditionEntity,
                 newPath = newPath,
-                forTutorial = forTutorial,
             )
         }
 

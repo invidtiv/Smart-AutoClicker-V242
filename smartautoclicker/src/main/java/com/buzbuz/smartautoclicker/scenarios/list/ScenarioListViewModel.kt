@@ -19,7 +19,6 @@ package com.buzbuz.smartautoclicker.scenarios.list
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
 
 import com.buzbuz.smartautoclicker.scenarios.list.model.ScenarioBackupSelection
 import com.buzbuz.smartautoclicker.scenarios.list.model.ScenarioListUiState
@@ -27,13 +26,13 @@ import com.buzbuz.smartautoclicker.scenarios.list.model.isEmpty
 import com.buzbuz.smartautoclicker.scenarios.list.model.toggleAllScenarioSelectionForBackup
 import com.buzbuz.smartautoclicker.scenarios.list.model.toggleScenarioSelectionForBackup
 import com.buzbuz.smartautoclicker.core.domain.IRepository
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.dumb.domain.IDumbRepository
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbScenario
-import com.buzbuz.smartautoclicker.feature.smart.config.utils.getImageConditionBitmap
-import com.buzbuz.smartautoclicker.scenarios.list.sort.ScenarioSortConfigRepository
-import com.buzbuz.smartautoclicker.scenarios.list.sort.ScenarioSortType
+import com.buzbuz.smartautoclicker.core.settings.domain.SettingsRepository
+import com.buzbuz.smartautoclicker.core.settings.domain.model.ScenarioSortType
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.condition.GetImageConditionBitmapJobUseCase
 
 import dagger.hilt.android.lifecycle.HiltViewModel
 
@@ -46,15 +45,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 import javax.inject.Inject
 
 @HiltViewModel
 class ScenarioListViewModel @Inject constructor(
-    private val filteredScenarioListUseCase: FilteredScenarioListUseCase,
-    private val sortConfigRepository: ScenarioSortConfigRepository,
-    private val bitmapRepository: BitmapRepository,
+    filteredScenarioListUseCase: FilteredScenarioListUseCase,
+    private val getImageConditionBitmapJobUseCase: GetImageConditionBitmapJobUseCase,
+    private val settingsRepository: SettingsRepository,
     private val smartRepository: IRepository,
     private val dumbRepository: IDumbRepository,
 ) : ViewModel() {
@@ -67,9 +67,12 @@ class ScenarioListViewModel @Inject constructor(
     /** Set of scenario identifier selected for a backup. */
     private val selectedForBackup = MutableStateFlow(ScenarioBackupSelection())
 
+    /** The currently searched action name. Null if no is. */
+    private val searchQuery = MutableStateFlow<String?>(null)
+
     val uiState: StateFlow<ScenarioListUiState?> = combine(
         uiStateType,
-        filteredScenarioListUseCase.orderedItems,
+        filteredScenarioListUseCase(searchQuery),
         selectedForBackup,
         expandedItems,
     ) { stateType, items, backupSelection, expanded,  ->
@@ -106,38 +109,30 @@ class ScenarioListViewModel @Inject constructor(
      * @param query the new query.
      */
     fun updateSearchQuery(query: String?) {
-        filteredScenarioListUseCase.updateSearchQuery(query)
+        searchQuery.update { query }
     }
 
     fun updateSortType(type: ScenarioSortType) {
-        viewModelScope.launch {
-            sortConfigRepository.setSortType(type)
-        }
+        settingsRepository.setScenarioSortType(type)
     }
 
     fun updateSortOrder(isChecked: Boolean) {
-        viewModelScope.launch {
-            sortConfigRepository.setSortOrder(isChecked)
-        }
+        settingsRepository.setScenarioSortOrder(isChecked)
     }
 
     fun updateDumbVisible(show: Boolean) {
-        viewModelScope.launch {
-            sortConfigRepository.setShowDumb(show)
-        }
+        settingsRepository.setScenarioSortShowDumb(show)
     }
 
     fun updateSmartVisible(show: Boolean) {
-        viewModelScope.launch {
-            sortConfigRepository.setShowSmart(show)
-        }
+        settingsRepository.setScenarioSortShowSmart(show)
     }
 
-    fun refreshScenarioList() {
-        viewModelScope.launch {
-            filteredScenarioListUseCase.refresh()
-        }
-    }
+    fun getScenarioValidForBackupCount(): Int =
+        uiState.value?.listContent?.fold(initial = 0) { acc, item ->
+            if (item is ScenarioListUiState.Item.ScenarioItem.Valid) acc + 1
+            else acc
+        } ?: 0
 
     /** @return the list of selected dumb scenario identifiers. */
     fun getDumbScenariosSelectedForBackup(): Collection<Long> =
@@ -211,8 +206,8 @@ class ScenarioListViewModel @Inject constructor(
      * @param condition the condition to load the bitmap of.
      * @param onBitmapLoaded the callback notified upon completion.
      */
-    fun getConditionBitmap(condition: ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit): Job =
-        getImageConditionBitmap(bitmapRepository, condition, onBitmapLoaded)
+    fun getConditionBitmap(condition: ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit): Job =
+        getImageConditionBitmapJobUseCase(viewModelScope, condition, onBitmapLoaded)
 
     private fun ScenarioListUiState.Type.toMenuUiState(
         scenarioItems: List<ScenarioListUiState.Item>,
@@ -224,7 +219,6 @@ class ScenarioListViewModel @Inject constructor(
         )
         ScenarioListUiState.Type.SELECTION -> ScenarioListUiState.Menu.Selection(
             searchEnabled = scenarioItems.isNotEmpty(),
-            exportEnabled = scenarioItems.firstOrNull { it is ScenarioListUiState.Item.ScenarioItem.Valid } != null,
         )
     }
 

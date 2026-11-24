@@ -24,13 +24,13 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 
 import com.buzbuz.smartautoclicker.R
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.databinding.ItemDumbScenarioBinding
 import com.buzbuz.smartautoclicker.databinding.ItemEmptyScenarioBinding
 import com.buzbuz.smartautoclicker.databinding.ItemOrderingAndFilteringBinding
 import com.buzbuz.smartautoclicker.databinding.ItemSmartScenarioBinding
 import com.buzbuz.smartautoclicker.scenarios.list.model.ScenarioListUiState
-import com.buzbuz.smartautoclicker.scenarios.list.sort.ScenarioSortType
+import com.buzbuz.smartautoclicker.core.settings.domain.model.ScenarioSortType
 
 import kotlinx.coroutines.Job
 
@@ -42,7 +42,7 @@ import kotlinx.coroutines.Job
  * @param deleteScenarioListener listener upon the delete button of a scenario.
  */
 class ScenarioAdapter(
-    private val bitmapProvider: (ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
+    private val bitmapProvider: (ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
     private val startScenarioListener: ((ScenarioListUiState.Item.ScenarioItem) -> Unit),
     private val expandCollapseListener: ((ScenarioListUiState.Item.ScenarioItem) -> Unit),
     private val exportClickListener: ((ScenarioListUiState.Item.ScenarioItem) -> Unit),
@@ -101,6 +101,11 @@ class ScenarioAdapter(
         }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        val layoutParams = holder.itemView.layoutParams
+        if (layoutParams is androidx.recyclerview.widget.StaggeredGridLayoutManager.LayoutParams) {
+            layoutParams.isFullSpan = holder is SortViewHolder || holder is EmptyScenarioHolder
+        }
+
         when (holder) {
             is EmptyScenarioHolder -> holder.onBind(getItem(position) as ScenarioListUiState.Item.ScenarioItem.Empty)
             is DumbScenarioViewHolder -> holder.onBind(getItem(position) as ScenarioListUiState.Item.ScenarioItem.Valid.Dumb)

@@ -29,11 +29,13 @@ import android.util.Log
 import androidx.annotation.MainThread
 import androidx.annotation.WorkerThread
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.delay
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Record the screen and provide [Image] from it.
@@ -135,20 +137,37 @@ class DisplayRecorder @Inject internal constructor(
         )
     }
 
+    suspend fun validateScreenCapture(): Boolean {
+        val startTimeMs = System.currentTimeMillis()
+        while (System.currentTimeMillis() < startTimeMs + SCREEN_CAPTURE_VALIDATION_TIMEOUT_MS) {
+            try {
+                if (acquireLatestBitmap() != null) return true
+                delay(SCREEN_CAPTURE_VALIDATION_RETRY_DELAY_MS.milliseconds)
+            } catch (captureEx: ScreenCaptureException) {
+                Log.e(TAG, "Screen capture is not supported on this device", captureEx)
+                return false
+            }
+        }
+
+        return true
+    }
+
     /** @return the last image of the screen, or null if they have been processed. */
     suspend fun acquireLatestBitmap(): Bitmap? = mutex.withLock {
         imageReaderProxy.getLastFrame()
     }
 
-    suspend fun takeScreenshot(completion: suspend (Bitmap) -> Unit) {
-        var finished = false
-        do {
-            imageReaderProxy.getLastFrame()?.let { screenFrame ->
-                completion(screenFrame)
-                finished = true
-            }
+    suspend fun takeScreenshot(): Bitmap? {
+        var result: Bitmap?
+        val startTimeMs: Long = System.currentTimeMillis()
 
-        } while (!finished)
+        do {
+            result = imageReaderProxy.getLastFrame()
+            if (result == null) delay(40.milliseconds)
+
+        } while (result == null && System.currentTimeMillis() < (startTimeMs + SCREEN_CAPTURE_SCREENSHOT_TIMEOUT_MS))
+
+        return result
     }
 
     /**
@@ -181,6 +200,13 @@ class DisplayRecorder @Inject internal constructor(
         }
     }
 }
+
+/** How long to wait for the first valid frame when validating screen capture support, in milliseconds. */
+private const val SCREEN_CAPTURE_SCREENSHOT_TIMEOUT_MS = 2000L
+/** How long to wait for the first valid frame when validating screen capture support, in milliseconds. */
+private const val SCREEN_CAPTURE_VALIDATION_TIMEOUT_MS = 2000L
+/** Polling interval between frame acquisition attempts during screen capture validation, in milliseconds. */
+private const val SCREEN_CAPTURE_VALIDATION_RETRY_DELAY_MS = 20L
 
 /** Tag for logs. */
 private const val TAG = "DisplayRecorder"

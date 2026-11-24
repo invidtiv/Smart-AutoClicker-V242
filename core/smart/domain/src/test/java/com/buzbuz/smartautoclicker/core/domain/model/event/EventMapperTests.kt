@@ -52,7 +52,7 @@ class EventMapperTests {
 
         assertEquals(
             EventTestsData.getNewImageEvent(scenarioId = EventTestsData.EVENT_SCENARIO_ID, priority = 0),
-            completeEvent.toDomainImageEvent()
+            completeEvent.toDomainScreenEvent()
         )
     }
 
@@ -62,7 +62,7 @@ class EventMapperTests {
             event = EventTestsData.getNewImageEventEntity(scenarioId = EventTestsData.EVENT_SCENARIO_ID, priority = 0),
             actions = listOf(ActionTestsData.getNewPauseEntity(eventId = EventTestsData.EVENT_ID)),
             conditions = listOf(ConditionTestsData.getNewImageConditionEntity(eventId = EventTestsData.EVENT_ID)),
-        ).toDomainImageEvent()
+        ).toDomainScreenEvent()
 
         assertEquals(
             EventTestsData.getNewImageEvent(
@@ -72,6 +72,43 @@ class EventMapperTests {
                 conditions = listOf(ConditionTestsData.getNewImageCondition(eventId = EventTestsData.EVENT_ID)),
             ),
             imageEvent,
+        )
+    }
+
+    @Test
+    fun imageEvent_toEntity_withCooldown() {
+        assertEquals(
+            EventTestsData.getNewImageEventEntity(scenarioId = EventTestsData.EVENT_SCENARIO_ID, priority = 0, cooldownMs = 1500L),
+            EventTestsData.getNewImageEvent(scenarioId = EventTestsData.EVENT_SCENARIO_ID, priority = 0, cooldownMs = 1500L).toEntity()
+        )
+    }
+
+    @Test
+    fun imageEvent_toDomain_withCooldown() {
+        val completeEvent = CompleteEventEntity(
+            event = EventTestsData.getNewImageEventEntity(scenarioId = EventTestsData.EVENT_SCENARIO_ID, priority = 0, cooldownMs = 1500L),
+            actions = emptyList(),
+            conditions = emptyList(),
+        )
+
+        assertEquals(
+            EventTestsData.getNewImageEvent(scenarioId = EventTestsData.EVENT_SCENARIO_ID, priority = 0, cooldownMs = 1500L),
+            completeEvent.toDomainScreenEvent()
+        )
+    }
+
+    @Test
+    fun imageEvent_toDomain_nullCooldown_defaultsToZero() {
+        val completeEvent = CompleteEventEntity(
+            event = EventTestsData.getNewImageEventEntity(scenarioId = EventTestsData.EVENT_SCENARIO_ID, priority = 0, cooldownMs = 0L)
+                .copy(detectionCooldownMs = null),
+            actions = emptyList(),
+            conditions = emptyList(),
+        )
+
+        assertEquals(
+            EventTestsData.getNewImageEvent(scenarioId = EventTestsData.EVENT_SCENARIO_ID, priority = 0, cooldownMs = 0L),
+            completeEvent.toDomainScreenEvent()
         )
     }
 

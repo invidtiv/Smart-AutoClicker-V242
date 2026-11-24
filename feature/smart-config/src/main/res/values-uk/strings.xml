@@ -57,10 +57,15 @@
     <string name="item_click_desc">Клікнути десь на екрані</string>
     <string name="item_click_details_on_condition">Протягом %1$s на %2$s</string>
     <string name="item_click_details_at_position">Протягом %1$s</string>
+    <string name="item_gesture_title">Жест</string>
+    <string name="item_gesture_desc">Виконати складний жест на екрані</string>
+    <plurals name="item_gesture_details">
+        <item quantity="one">%1$d палець протягом %2$s</item>
+        <item quantity="few">%1$d пальці протягом %2$s</item>
+        <item quantity="many">%1$d пальців протягом %2$s</item>
+        <item quantity="other">%1$d пальця протягом %2$s</item>
+    </plurals>
 
-    <string name="item_swipe_title">Провести</string>
-    <string name="item_swipe_desc">Провести від однієї позиції на екрані до іншої</string>
-    <string name="item_swipe_details">Протягом %1$s</string>
 
     <string name="item_pause_title">Чекати</string>
     <string name="item_pause_desc">Призупинити виконання виявлення</string>
@@ -68,7 +73,6 @@
 
     <string name="item_change_counter_title">Змінити лічильник</string>
     <string name="item_change_counter_desc">Змінити значення для подальшої перевірки</string>
-    <string name="item_change_counter_details">%1$s %2$s %3$s</string>
     <string name="item_change_counter_details_error">Лічильник неправильний</string>
 
     <string name="item_toggle_event_title">Змінити стан події</string>
@@ -88,7 +92,6 @@
     <string name="item_notification_title">Сповіщення</string>
     <string name="item_notification_desc">Надіслати сповіщення на ваш пристрій</string>
     <string name="item_notification_details_text">Надіслати \"%1$s\"</string>
-    <string name="item_notification_details_counter">Надіслати значення %1$s</string>
 
     <string name="item_system_action_title">Дія системи</string>
     <string name="item_system_action_desc">Використовуйте дії системи Android (назад, головна сторінка або останні програми)</string>
@@ -97,7 +100,7 @@
     <string name="item_set_text_title">Написати текст</string>
     <string name="item_set_text_desc">Написати текст у вибраному вікні</string>
     <string name="item_set_text_details_text">%1$s</string>
-    <string name="item_set_text_details_text_empty">Clear text</string>
+    <string name="item_set_text_details_text_empty">Очистити текст</string>
 
     <!-- Dialog Copy =============================================================================================== -->
 
@@ -140,12 +143,17 @@
     <string name="item_title_debug_generate_report">Створити звіт</string>
     <string name="item_desc_debug_generate_report">Зафіксуйте поведінку сценарію під час виявлення, щоб створити звіт.</string>
 
+    <string name="field_debug_view_settings_title">Налаштування режиму налагодження</string>
+    <string name="field_debug_view_settings_desc">Виберіть інформацію, що відображається в режимі налагодження.</string>
+
+    <string name="dialog_title_debug_view_settings">Режим налагодження</string>
+    <string name="field_debug_view_show_event_stats_title">Показувати статистику подій</string>
+    <string name="field_debug_view_show_actions_title">Показувати дії події</string>
+    <string name="field_debug_view_show_held_finger_title">Показувати утримуваний палець</string>
+
     <string name="field_show_debug_report_title">Показати звіт</string>
     <string name="field_show_debug_report_desc_available">Звіт налагодження доступний</string>
     <string name="field_show_debug_report_desc_not_available">Звіт налагодження недоступний</string>
-
-    <string name="field_tutorial_title">Навчання</string>
-    <string name="field_tutorial_desc">Навчитися користуватися Klick\'r</string>
 
 
     <!-- Dialog Event ============================================================================================== -->
@@ -161,12 +169,13 @@
     <string name="message_empty_trigger_condition_list_title">Немає умов!</string>
     <string name="message_empty_trigger_condition_list_desc">Умова - це користувацький критерій для запуску дії.</string>
     <string name="message_empty_action_list_title">Немає дій!</string>
-    <string name="message_empty_action_list_desc">Дія - це взаємодія (клік, проведення…) з вашим телефоном, що запускається при виконанні створених умов.</string>
+    <string name="message_empty_action_list_desc">Дія - це взаємодія (клік, жест…) з вашим телефоном, що запускається при виконанні створених умов.</string>
 
     <string name="menu_item_title_conditions">Умови</string>
     <string name="menu_item_title_actions">Дії</string>
 
-    <string name="field_event_state_title">Стан</string>
+    <string name="menu_item_title_state">Стан</string>
+    <string name="field_event_state_title">Початковий стан</string>
     <string name="field_event_state_desc_enabled">Ця подія буде оброблятися нормально при відтворенні сценарію</string>
     <string name="field_event_state_desc_disabled">Ця подія потребує увімкнення дією для обробки при відтворенні сценарію</string>
 
@@ -201,12 +210,14 @@
     <string name="field_select_detection_area_title">Область виявлення</string>
     <string name="field_select_detection_area_desc">В [%1$d, %2$d, %3$d, %4$d]</string>
 
-    <string name="field_title_condition_threshold">Допустима різниця</string>
+    <string name="generic_condition_threshold_title">Допустима різниця</string>
+
+    <string name="toast_capture_failed">Не вдалося зробити знімок екрана, кадри не були створені.</string>
 
 
     <!-- Dialog Condition Counter Reached ========================================================================== -->
 
-    <string name="dialog_title_counter_reached">Значення лічильника</string>
+    <string name="dialog_title_counter_reached">Значення лічильника досягнуто</string>
 
     <string name="field_counter_name_label">Назва лічильника</string>
 
@@ -245,20 +256,46 @@
     <string name="field_condition_selection_desc_and_operator_not_found">Жодної умови не обрано</string>
 
     <string name="field_condition_selection_title_or_operator">Клікнути на першій виявленій умові</string>
-    <string name="field_condition_selection_desc_or_operator">Подія встановлена на "Одна умова", ви не можете обрати конкретну</string>
+    <string name="field_condition_selection_desc_or_operator">Оператор умови події встановлено на \"OR\", клік відбудеться на першій виявленій умові</string>
 
     <string name="field_click_position_desc">Клікнути на %1$d, %2$d</string>
 
-    <string name="field_click_offset_title">Зміщення кліка</string>
+    <string name="field_click_offset_title">Зміщення</string>
     <string name="field_click_offset_desc_none">Немає</string>
+    <string name="item_desc_gesture_press_condition">Натиснути на [%1$s]</string>
+    <string name="item_desc_gesture_press_condition_or">Натиснути на першу виявлену умову</string>
+    <string name="item_desc_gesture_press_condition_error">Немає умови для натискання</string>
+    <string name="item_desc_gesture_move_condition">Перемістити на [%1$s]</string>
+    <string name="item_desc_gesture_move_condition_or">Перемістити на першу виявлену умову</string>
+    <string name="item_desc_gesture_move_condition_error">Немає умови для переміщення</string>
+    <string name="message_title_gesture_on_condition_and">Клікнути на умову</string>
+    <string name="message_desc_gesture_on_condition_and">%1$s</string>
+    <string name="message_title_gesture_on_condition_or">Оператор умови OR</string>
+    <string name="message_desc_gesture_on_condition_or">Позиція першої виявленої умови</string>
+    <string name="message_title_gesture_on_condition_error">Умову не вибрано</string>
+    <string name="message_desc_gesture_on_condition_error">Потрібно вибрати умову, на якій буде виконано жест</string>
+    <string name="button_title_condition_pick">Вибрати умову</string>
+    <string name="button_title_condition_remove">Прибрати умову</string>
+    <string name="field_gesture_release_when_title">Коли</string>
+    <string name="field_gesture_release_when_item_now">Одразу</string>
+    <string name="field_gesture_release_when_item_until_actions_end">Після всіх дій</string>
+    <string name="field_gesture_release_when_item_once_unfulfilled">Подію не виконано</string>
+    <string name="field_gesture_release_when_item_for_duration">Через певний час</string>
+    <string name="field_gesture_release_hold_duration_title">Тривалість утримання (мс)</string>
+    <string name="field_gesture_release_desc_now">Відпустити палець одразу.</string>
+    <string name="field_gesture_release_desc_until_actions_end">Відпустити палець після виконання всіх дій цієї події. Те саме, що «Одразу», якщо ця дія остання в списку.</string>
+    <string name="field_gesture_release_desc_once_unfulfilled">Відпустити палець, коли ця подія перестане виконуватися.</string>
+    <string name="field_gesture_release_desc_for_duration">Відпустити палець через %1$d мс.</string>
+    <string name="item_desc_gesture_release_now">Відпустити одразу</string>
+    <string name="item_desc_gesture_release_until_actions_end">Відпустити після всіх дій</string>
+    <string name="item_desc_gesture_release_once_unfulfilled">Відпустити, коли подію не виконано</string>
+    <string name="item_desc_gesture_release_for_duration">Відпустити через %1$d мс</string>
+    <string name="field_gesture_release_hold_behaviour">• Одночасно можна утримувати лише один палець: нове утримання відпустить поточне.\n• Поки палець утримується, пов\'язана подія не спрацьовуватиме, доки палець не буде відпущено.\n• Якщо ви самі торкнетеся екрана, утримання перерветься.\n• Максимальна тривалість утримання залежить від вашої системи та застосунку, що автоматизується. Деякі системи дозволяють утримувати нескінченно, інші — ні.</string>
 
 
     <!-- Dialog Action Swipe ======================================================================================= -->
 
-    <string name="dialog_title_swipe">Проведення</string>
 
-    <string name="field_swipe_positions_title">Позиції проведення</string>
-    <string name="field_swipe_positions_desc">Провести від %1$d, %2$d до %3$d, %4$d</string>
 
 
     <!-- Dialog Action Pause ======================================================================================= -->
@@ -291,10 +328,25 @@
 
     <string name="dialog_title_change_counter">Змінити лічильник</string>
 
-    <string name="message_empty_counter_name_list_title">Жодного лічильника не визначено</string>
-    <string name="message_empty_counter_name_list_desc">Лічильники створюються за допомогою дії зміни лічильника або умови досягнення лічильника</string>
-
     <string name="field_counter_operation_value_label">Значення</string>
+    <string name="field_counter_operation_condition_selection_desc">Якщо умову виявлено, її положення на екрані буде використано як значення</string>
+    <string name="field_counter_operation_condition_selection_title_empty">Жодної умови не обрано</string>
+    <string name="field_counter_operation_condition_selection_desc_empty">Натисніть тут, щоб обрати умову</string>
+    <string name="field_counter_operation_condition_selection_title_none">Немає доступних умов</string>
+    <string name="field_counter_operation_condition_selection_desc_none">Створіть умову екрана, яку має бути виявлено в цій події, щоб використати її положення</string>
+    <string name="dropdown_condition_position_type_label">Положення</string>
+    <string name="dropdown_condition_position_type_item_left">Ліворуч</string>
+    <string name="dropdown_condition_position_type_item_left_desc">Координата X лівого краю</string>
+    <string name="dropdown_condition_position_type_item_center_x">Центр X</string>
+    <string name="dropdown_condition_position_type_item_center_x_desc">Координата X центру</string>
+    <string name="dropdown_condition_position_type_item_right">Праворуч</string>
+    <string name="dropdown_condition_position_type_item_right_desc">Координата X правого краю</string>
+    <string name="dropdown_condition_position_type_item_top">Вгорі</string>
+    <string name="dropdown_condition_position_type_item_top_desc">Координата Y верхнього краю</string>
+    <string name="dropdown_condition_position_type_item_center_y">Центр Y</string>
+    <string name="dropdown_condition_position_type_item_center_y_desc">Координата Y центру</string>
+    <string name="dropdown_condition_position_type_item_bottom">Внизу</string>
+    <string name="dropdown_condition_position_type_item_bottom_desc">Координата Y нижнього краю</string>
 
     <string name="dropdown_counter_operation_label">Операція</string>
 
@@ -374,6 +426,7 @@
 
     <string name="error_dialog_message_scenario_saving">Ваш сценарій не може бути збережений через внутрішню помилку.\nЧи хочете ви змінити його або скасувати всі ваші зміни?</string>
     <string name="error_dialog_message_error_native_lib">Klick\'r встановлено неправильно і не може запустити виявлення.\n\nЯкщо ви встановили його з легітимного магазину додатків, будь ласка, зв\'яжіться з нами на GitHub, оскільки це допоможе нам виправити цю проблему.</string>
+    <string name="error_dialog_message_screen_capture_unsupported">Екран вашого пристрою не може бути зчитаний Klick\'r через обмеження графічного драйвера.\n\nНа жаль, це апаратне обмеження, яке неможливо обійти. Будь ласка, зв\'яжіться з нами на GitHub із зазначенням моделі вашого пристрою, щоб ми могли відстежувати уражені пристрої.</string>
 
 
     <!-- Content description ======================================================================================= -->
@@ -385,5 +438,112 @@
     <string name="content_desc_image_condition">Зображення для виявлення</string>
     <string name="content_desc_open_event_list">Відкрити список подій</string>
     <string name="content_desc_application_icon">Іконка додатка для запуску.</string>
+
+    <string name="generic_detection_area_title">Область виявлення</string>
+    <string name="generic_detection_area_desc_empty">Потрібно визначити область виявлення. Натисніть тут, щоб визначити її</string>
+
+    <string name="item_color_condition_title">При виявленні кольору</string>
+    <string name="item_color_condition_desc">Виконується, коли колір видно десь на екрані</string>
+    <string name="item_image_condition_title">При виявленні зображення</string>
+    <string name="item_image_condition_desc">Виконується, коли зображення видно десь на екрані</string>
+    <string name="item_text_condition_title">При виявленні тексту</string>
+    <string name="item_text_condition_desc">Виконується, коли текст видно десь на екрані</string>
+    <string name="item_number_condition_title">При виявленні числа</string>
+    <string name="item_number_condition_desc">Виконується, коли число видно десь на екрані</string>
+    <string name="item_click_details_on_condition_unknown">Протягом %1$s на виявленій умові</string>
+
+    <string name="list_header_copy_conditions_this_scenario">Умови з цього сценарію</string>
+    <string name="list_header_copy_action_this_scenario">Дії з цього сценарію</string>
+
+    <string name="field_scenario_fps_limit_title">Обмежувач виконання</string>
+    <string name="field_scenario_fps_limit_desc">Обмежте частоту обробки сценарію для економії заряду батареї. Виявлення буде повільнішим.</string>
+    <string name="field_scenario_fps_rate_label">Виконань</string>
+    <string name="field_scenario_fps_rate_unit_label">За</string>
+    <string name="field_scenario_fps_dropdown_item_second">Секунда</string>
+    <string name="field_scenario_fps_dropdown_item_minute">Хвилина</string>
+
+    <string name="field_counters_title">Лічильники</string>
+    <string name="field_counters_desc_empty">Лічильники не визначені</string>
+    <string name="field_counters_desc">%1$d лічильників визначено</string>
+
+    <string name="dialog_title_screen_condition_type">Тип умови</string>
+
+    <string name="field_event_cooldown_title">Перезарядка</string>
+    <string name="field_event_cooldown_desc">Ігнорувати цю подію протягом заданого часу після виконання.</string>
+    <string name="field_event_cooldown_edit_label">Тривалість</string>
+
+    <string name="brief_overlay_number_condition_format">%1$s %2$s</string>
+
+    <string name="overlay_pixel_selector_title">Вибрати піксель</string>
+    <string name="dialog_title_condition_color_config">Умова</string>
+
+    <string name="field_text_to_detect_label">Текст для виявлення</string>
+    <string name="field_text_detection_alphabet_title">Алфавіт</string>
+
+    <string name="field_number_condition_number_format_label">Формат числа</string>
+    <string name="dropdown_item_number_format_auto">Автовизначення</string>
+    <string name="dropdown_item_number_format_auto_helper">Визначає роздільники за структурою числа</string>
+    <string name="dropdown_item_number_format_dot_decimal">Крапка як десятковий роздільник</string>
+    <string name="dropdown_item_number_format_dot_decimal_helper">Крапка — десятковий роздільник (пр. 1 234.56)</string>
+    <string name="dropdown_item_number_format_comma_decimal">Кома як десятковий роздільник</string>
+    <string name="dropdown_item_number_format_comma_decimal_helper">Кома — десятковий роздільник (пр. 1.234,56)</string>
+
+    <string name="field_number_condition_effect_title">Ефект умови</string>
+    <string name="message_number_condition_static_value_desc">Виявлене число повинно бути %1$s %2$s</string>
+    <string name="message_number_condition_counter_value_desc">Виявлене число повинно бути %1$s значенням лічильника \"%2$s\"</string>
+    <string name="comparison_operator_greater_or_equals_full">більше або рівне</string>
+    <string name="comparison_operator_greater_full">більше</string>
+    <string name="comparison_operator_equals_full">рівне</string>
+    <string name="comparison_operator_lower_or_equals_full">менше або рівне</string>
+    <string name="comparison_operator_lower_full">менше</string>
+
+    <string name="item_alphabet_selection_header">Щоб використовувати виявлення тексту у вашому сценарії, вам потрібно завантажити відповідну модель алфавіту.\n\nКожна модель може займати до 5 МБ.</string>
+    <string name="item_alphabet_required_header">Щоб запустити цей сценарій, вам потрібно завантажити наступні моделі алфавіту.\n\nКожна модель може займати до 5 МБ.</string>
+    <string name="item_alphabet_name_arabic">Арабська</string>
+    <string name="item_alphabet_name_chinese_simplified">Китайська спрощена</string>
+    <string name="item_alphabet_name_chinese_traditional">Китайська традиційна</string>
+    <string name="item_alphabet_name_cyrillic">Кирилиця</string>
+    <string name="item_alphabet_name_devanagari">Деванагарі</string>
+    <string name="item_alphabet_name_japanese">Японська</string>
+    <string name="item_alphabet_name_kannada">Каннада</string>
+    <string name="item_alphabet_name_korean">Корейська</string>
+    <string name="item_alphabet_name_latin">Латиниця</string>
+    <string name="item_alphabet_name_tamil">Тамільська</string>
+    <string name="item_alphabet_name_telugu">Телугу</string>
+
+    <string name="field_change_counter_check_effect_title">Ефект умови</string>
+    <string name="field_change_counter_check_effect_desc">%1$s %2$s %3$s</string>
+    <string name="field_change_counter_effect_title">Ефект дії</string>
+    <string name="field_change_counter_effect_desc_set">%1$s = %2$s</string>
+    <string name="field_change_counter_effect_desc_operation">%1$s = %1$s %2$s %3$s</string>
+
+    <string name="dialog_title_counters_config">Лічильники</string>
+    <string name="message_empty_counter_name_list_title">Лічильники не визначені</string>
+    <string name="message_empty_counter_name_list_desc">Лічильник зберігає числове значення, яке можна змінювати, перевіряти або використовувати у ваших діях чи умовах</string>
+    <string name="item_counter_desc_collapsed_no_reference">Цей лічильник не використовується. (%1$s)</string>
+    <string name="item_counter_desc_collapsed_referenced">На цей лічильник посилаються %1$d разів. (%2$s)</string>
+    <string name="item_counter_desc_expanded_no_reference">Цей лічильник не використовується.</string>
+    <string name="item_counter_desc_expanded_referenced">На цей лічильник посилаються %1$d разів.</string>
+    <string name="field_label_counter_starting_value">Початкове значення</string>
+    <string name="button_text_counter_actions_references">%1$d запис</string>
+    <string name="button_text_counter_actions_no_reference">Ніколи не змінювався</string>
+    <string name="button_text_counter_conditions_references">%1$d читання</string>
+    <string name="button_text_counter_conditions_no_reference">Ніколи не читався</string>
+    <string name="button_text_counter_delete">Видалити лічильник</string>
+    <string name="button_text_counter_delete_and_replace">Замінити та видалити</string>
+    <string name="message_replace_by">Замінити на …</string>
+    <string name="dialog_title_new_counter">Новий лічильник</string>
+    <string name="field_new_counter_starting_value">Початкове значення</string>
+    <string name="field_counter_name_already_declared">Цей лічильник вже існує</string>
+    <string name="field_counter_selection_title_empty">Лічильник не вибраний</string>
+    <string name="field_counter_selection_desc">Початкове значення: %1$s</string>
+    <string name="field_counter_selection_desc_empty">Натисніть тут, щоб вибрати лічильник</string>
+
+    <string name="dialog_title_copy_fix">Вирішити проблеми</string>
+    <string name="item_header_event_copy_fix">Один або декілька елементів у цій копії посилаються на недоступний елемент.\nНатисніть на проблемний елемент, щоб вирішити ці проблеми.</string>
+    <string name="item_copy_fix_description_ok">Елемент дійсний</string>
+    <string name="item_copy_fix_description_missing">Відсутній(і) вказаний(і) елемент(и)</string>
+
+    <string name="warning_dialog_message_delete">Ви збираєтесь видалити цей елемент, ви впевнені?</string>
 
 </resources>

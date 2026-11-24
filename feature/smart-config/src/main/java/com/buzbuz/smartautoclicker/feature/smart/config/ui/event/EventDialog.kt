@@ -17,6 +17,7 @@
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.event
 
 import android.text.InputFilter
+import android.text.InputType
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -25,20 +26,22 @@ import android.view.ViewGroup
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.buzbuz.smartautoclicker.core.common.navigation.getDebuggingNavigator
 
 import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.OverlayDialog
 import com.buzbuz.smartautoclicker.core.domain.model.AND
-import com.buzbuz.smartautoclicker.core.domain.model.ConditionOperator
 import com.buzbuz.smartautoclicker.core.domain.model.OR
 import com.buzbuz.smartautoclicker.core.ui.bindings.buttons.DualStateButtonTextConfig
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.DialogNavigationButton
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.setButtonEnabledState
 import com.buzbuz.smartautoclicker.core.ui.bindings.dialogs.setButtonVisibility
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.TimeUnitDropDownItem
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setItems
+import com.buzbuz.smartautoclicker.core.ui.bindings.dropdown.setSelectedItem
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setButtonConfig
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setChecked
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setDescription
-import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setEnabled
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setError
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setLabel
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnCheckedListener
@@ -51,23 +54,24 @@ import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogEventConfigBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.brief.SmartActionsBriefMenu
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.brief.SmartActionsLegacyDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.legacy.SmartActionsLegacyDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showCloseWithoutSavingDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showDeleteEventWithAssociatedActionsDialog
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.condition.UiImageCondition
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.image.brief.ImageConditionsBriefMenu
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.screen.brief.ScreenConditionsBriefMenu
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.condition.trigger.TriggerConditionListDialog
-import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.eventtry.TryEventOverlayMenu
 
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 import kotlinx.coroutines.launch
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
 
 class EventDialog(
     private val onConfigComplete: () -> Unit,
     private val onDelete: () -> Unit,
     private val onDismiss: () -> Unit,
 ) : OverlayDialog(R.style.ScenarioConfigTheme) {
+
+    override fun tutorialMonitoringTag(): String = MonitoredOverlayType.EVENT.name
 
     /** View model for this dialog. */
     private val viewModel: EventDialogViewModel by viewModels(
@@ -142,15 +146,32 @@ class EventDialog(
             setOnClickListener(viewModel::toggleKeepDetectingState)
         }
 
-        fieldTestEvent.apply {
-            setTitle(
-                context.getString(
-                    R.string.item_title_try_element,
-                    context.getString(R.string.dialog_title_image_event),
-                )
-            )
-            setOnClickListener { debounceUserInteraction { showTryElementMenu() } }
+        fieldCooldownCheckbox.apply {
+            setTitle(context.getString(R.string.field_event_cooldown_title))
+            setDescription(context.getString(R.string.field_event_cooldown_desc))
+            setOnClickListener(viewModel::toggleCooldownState)
         }
+
+        editCooldownValue.apply {
+            setLabel(R.string.field_event_cooldown_edit_label)
+            setOnTextChangedListener { viewModel.setCooldownValue(it.toString().toLongOrNull()) }
+        }
+
+        dropdownCooldownTimeUnit.setItems(
+            label = context.getString(R.string.dropdown_label_time_unit),
+            items = listOf(
+                TimeUnitDropDownItem.Milliseconds,
+                TimeUnitDropDownItem.Seconds,
+                TimeUnitDropDownItem.Minutes
+            ),
+            onItemSelected = viewModel::setCooldownTimeUnit,
+        )
+
+        fieldTestEvent.text = context.getString(
+            R.string.item_title_try_element,
+            context.getString(R.string.dialog_title_image_event),
+        )
+        buttonTestEvent.setOnClickListener { debounceUserInteraction { showTryElementMenu() } }
     }
 
     private fun DialogEventConfigBinding.setupConditionsCard() {
@@ -158,34 +179,33 @@ class EventDialog(
             fieldTriggerConditionsSelector.root.visibility = View.GONE
             fieldImageConditionsSelector.apply {
                 root.visibility = View.VISIBLE
-                setTitle(
-                    titleRes = R.string.menu_item_title_conditions,
-                    emptyTitleRes = R.string.message_empty_screen_condition_list_title,
-                )
-                setEmptyDescription(R.string.message_empty_screen_condition_list_desc)
-
                 setAdapter(
                     EventImageConditionsAdapter(
                         itemClickedListener = ::showImageConditionsBriefMenu,
                         bitmapProvider = viewModel::getConditionBitmap,
                     ),
                 )
-
                 setOnClickListener { debounceUserInteraction { showImageConditionsBriefMenu() } }
             }
+            fieldEmptyConditionsSelector.apply {
+                setTitle(context.getString(R.string.message_empty_screen_condition_list_title))
+                setDescription(context.getString(R.string.message_empty_screen_condition_list_desc))
+                setOnClickListener { debounceUserInteraction { showImageConditionsBriefMenu() } }
+            }
+            layoutConditionSelector.setOnClickListener { debounceUserInteraction { showImageConditionsBriefMenu() } }
         } else {
             fieldImageConditionsSelector.root.visibility = View.GONE
             fieldTriggerConditionsSelector.apply {
                 root.visibility = View.VISIBLE
-                setTitle(
-                    titleRes = R.string.menu_item_title_conditions,
-                    emptyTitleRes = R.string.message_empty_trigger_condition_list_title,
-                )
-                setEmptyDescription(R.string.message_empty_trigger_condition_list_desc)
-
                 setAdapter(EventChildrenCardsAdapter { showTriggerConditionsDialog() })
                 setOnClickListener { debounceUserInteraction { showTriggerConditionsDialog() } }
             }
+            fieldEmptyConditionsSelector.apply {
+                setTitle(context.getString(R.string.message_empty_trigger_condition_list_title))
+                setDescription(context.getString(R.string.message_empty_trigger_condition_list_desc))
+                setOnClickListener { debounceUserInteraction { showTriggerConditionsDialog() } }
+            }
+            layoutConditionSelector.setOnClickListener { debounceUserInteraction { showTriggerConditionsDialog() } }
         }
 
         fieldConditionsOperator.apply {
@@ -212,12 +232,6 @@ class EventDialog(
 
     private fun DialogEventConfigBinding.setupActionCard() {
         fieldActionsSelector.apply {
-            setTitle(
-                titleRes = R.string.menu_item_title_actions,
-                emptyTitleRes = R.string.message_empty_action_list_title,
-            )
-            setEmptyDescription(R.string.message_empty_action_list_desc)
-
             setAdapter(
                 EventChildrenCardsAdapter(
                     itemClickedListener = ::showActionsOverlay,
@@ -226,6 +240,17 @@ class EventDialog(
 
             setOnClickListener { debounceUserInteraction { showActionsOverlay() } }
         }
+
+        fieldEmptyActionsSelector.apply {
+            fieldEmptyActionsSelector.apply {
+                setTitle(context.getString(R.string.message_empty_action_list_title))
+                setDescription(context.getString(R.string.message_empty_action_list_desc))
+            }
+
+            setOnClickListener { debounceUserInteraction { showActionsOverlay() } }
+        }
+
+        layoutActionsSelector.setOnClickListener { debounceUserInteraction { showActionsOverlay() } }
     }
 
     override fun onDialogCreated(dialog: BottomSheetDialog) {
@@ -237,21 +262,7 @@ class EventDialog(
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { viewModel.eventCanBeSaved.collect(::updateSaveButton) }
-                launch { viewModel.eventName.collect(viewBinding.fieldEventName::setText) }
-                launch { viewModel.eventNameError.collect(viewBinding.fieldEventName::setError) }
-                launch { viewModel.conditionOperator.collect(::updateConditionOperator) }
-                launch { viewModel.eventEnabledOnStart.collect(::updateEnabledOnStart) }
-                launch { viewModel.keepDetecting.collect(::updateKeepDetecting) }
-                launch { viewModel.isImageEvent.collect(::updateImageEventSpecificViewsVisibility) }
-                launch { viewModel.canTryEvent.collect(::updateTryFieldEnabledState) }
-                launch { viewModel.actionsDescriptions.collect(viewBinding.fieldActionsSelector::setItems) }
-
-                if (viewModel.isConfiguringScreenEvent()) {
-                    launch { viewModel.imageConditions.collect(::updateImageConditionsField) }
-                } else {
-                    launch { viewModel.triggerConditionsDescription.collect(viewBinding.fieldTriggerConditionsSelector::setItems) }
-                }
+                launch { viewModel.uiState.collect(::updateUiState) }
             }
         }
     }
@@ -259,9 +270,11 @@ class EventDialog(
     override fun onStart() {
         super.onStart()
         viewModel.monitorViews(
-            conditionsField = viewBinding.fieldImageConditionsSelector.root,
+            conditionsField = viewBinding.layoutConditionSelector,
             conditionOperatorAndView = viewBinding.fieldConditionsOperator.dualStateButton.buttonLeft,
-            actionsField = viewBinding.fieldActionsSelector.root,
+            conditionOperatorOrView = viewBinding.fieldConditionsOperator.dualStateButton.buttonRight,
+            actionsField = viewBinding.layoutActionsSelector,
+            initialStateField = viewBinding.fieldIsEnabled.root,
             saveButton = viewBinding.layoutTopBar.buttonSave,
         )
     }
@@ -284,53 +297,110 @@ class EventDialog(
         viewModel.stopViewMonitoring()
     }
 
+    private fun updateUiState(state: EventDialogUiState?) {
+        state ?: return
+
+        // Generic views
+        viewBinding.apply {
+            layoutTopBar.setButtonEnabledState(DialogNavigationButton.SAVE, state.canBeSaved)
+
+            fieldEventName.setText(state.name)
+            fieldEventName.setError(state.nameError)
+
+            fieldConditionsOperator.apply {
+                val index = if (state.conditionOperator == AND) 0 else 1
+                setChecked(index)
+                setDescription(index)
+            }
+
+            fieldIsEnabled.apply {
+                setChecked(state.enabledOnStart)
+                setDescription(if (state.enabledOnStart) 1 else 0)
+            }
+
+            viewBinding.fieldActionsSelector.setItems(state.actionsItems)
+            if (state.actionsItems.isEmpty()) {
+                fieldActionsSelector.root.visibility = View.GONE
+                fieldEmptyActionsSelector.root.visibility = View.VISIBLE
+                fieldEmptyActionsSelector.setError(true)
+
+            } else {
+                fieldActionsSelector.root.visibility = View.VISIBLE
+                fieldEmptyActionsSelector.root.visibility = View.GONE
+                fieldEmptyActionsSelector.setError(false)
+            }
+        }
+
+        // Specific views
+        when (state) {
+            is EventDialogUiState.ScreenEvent -> updateScreenEventUiState(state)
+            is EventDialogUiState.TriggerEvent -> updateTriggerEventUiState(state)
+        }
+    }
+
+    private fun updateScreenEventUiState(uiState: EventDialogUiState.ScreenEvent) {
+        viewBinding.apply {
+            fieldKeepDetecting.root.visibility = View.VISIBLE
+            cooldownLayout.visibility = View.VISIBLE
+            dividerCooldown.visibility = View.VISIBLE
+            dividerKeepDetecting.visibility = View.VISIBLE
+            cardEventTest.visibility = View.VISIBLE
+
+            fieldKeepDetecting.apply {
+                setChecked(uiState.keepDetecting)
+                setDescription(if (uiState.keepDetecting) 1 else 0)
+            }
+
+            fieldCooldownCheckbox.setChecked(uiState.cooldownEnabled)
+            editCooldownValue.textLayout.isEnabled = uiState.cooldownEnabled
+            dropdownCooldownTimeUnit.textLayout.isEnabled = uiState.cooldownEnabled
+
+            editCooldownValue.setText(uiState.cooldownValue, InputType.TYPE_CLASS_NUMBER)
+            dropdownCooldownTimeUnit.setSelectedItem(uiState.cooldownUnit)
+
+            buttonTestEvent.setEnabled(uiState.canTryEvent)
+
+            fieldImageConditionsSelector.setItems(uiState.imageConditionsItems)
+            if (uiState.imageConditionsItems.isEmpty()) {
+                fieldImageConditionsSelector.root.visibility = View.GONE
+                fieldEmptyConditionsSelector.root.visibility = View.VISIBLE
+                fieldEmptyConditionsSelector.setError(true)
+
+            } else {
+                fieldImageConditionsSelector.root.visibility = View.VISIBLE
+                fieldEmptyConditionsSelector.root.visibility = View.GONE
+                fieldEmptyConditionsSelector.setError(false)
+            }
+        }
+    }
+
+    private fun updateTriggerEventUiState(uiState: EventDialogUiState.TriggerEvent) {
+        viewBinding.apply {
+            fieldKeepDetecting.root.visibility = View.GONE
+            cooldownLayout.visibility = View.GONE
+            dividerCooldown.visibility = View.GONE
+            dividerKeepDetecting.visibility = View.GONE
+            cardEventTest.visibility = View.GONE
+
+            fieldTriggerConditionsSelector.setItems(uiState.triggerConditionsItems)
+            if (uiState.triggerConditionsItems.isEmpty()) {
+                fieldTriggerConditionsSelector.root.visibility = View.GONE
+                fieldEmptyConditionsSelector.root.visibility = View.VISIBLE
+                fieldEmptyConditionsSelector.setError(true)
+
+            } else {
+                fieldTriggerConditionsSelector.root.visibility = View.VISIBLE
+                fieldEmptyConditionsSelector.root.visibility = View.GONE
+                fieldEmptyConditionsSelector.setError(false)
+            }
+        }
+    }
+
     private fun onEventEditingStateChanged(isEditingScenario: Boolean) {
         if (!isEditingScenario) {
             Log.e(TAG, "Closing EventDialog because there is no event edited")
             finish()
         }
-    }
-
-    private fun updateSaveButton(enabled: Boolean) {
-        viewBinding.layoutTopBar.setButtonEnabledState(DialogNavigationButton.SAVE, enabled)
-    }
-
-    private fun updateImageConditionsField(conditions: List<UiImageCondition>) {
-        viewBinding.fieldImageConditionsSelector.setItems(conditions)
-    }
-
-    private fun updateConditionOperator(@ConditionOperator operator: Int) {
-        viewBinding.fieldConditionsOperator.apply {
-            val index = if (operator == AND) 0 else 1
-            setChecked(index)
-            setDescription(index)
-        }
-    }
-
-    private fun updateEnabledOnStart(enabledOnStart: Boolean) {
-        viewBinding.fieldIsEnabled.apply {
-            setChecked(enabledOnStart)
-            setDescription(if (enabledOnStart) 1 else 0)
-        }
-    }
-
-    private fun updateKeepDetecting(keepDetecting: Boolean) {
-        viewBinding.fieldKeepDetecting.apply {
-            setChecked(keepDetecting)
-            setDescription(if (keepDetecting) 1 else 0)
-        }
-    }
-
-    private fun updateImageEventSpecificViewsVisibility(isEnabled: Boolean) {
-        viewBinding.apply {
-            fieldKeepDetecting.root.visibility =  if (isEnabled) View.VISIBLE else View.GONE
-            dividerKeepDetecting.visibility =  if (isEnabled) View.VISIBLE else View.GONE
-            cardEventTest.visibility = if (isEnabled) View.VISIBLE else View.GONE
-        }
-    }
-
-    private fun updateTryFieldEnabledState(isEnabled: Boolean) {
-        viewBinding.fieldTestEvent.setEnabled(isEnabled)
     }
 
     private fun onDeleteButtonClicked() {
@@ -349,7 +419,7 @@ class EventDialog(
     private fun showImageConditionsBriefMenu(initialFocusedIndex: Int = 0) {
         overlayManager.navigateTo(
             context = context,
-            newOverlay = ImageConditionsBriefMenu(initialFocusedIndex),
+            newOverlay = ScreenConditionsBriefMenu(initialFocusedIndex),
             hideCurrent = true,
         )
     }
@@ -379,10 +449,10 @@ class EventDialog(
 
     private fun showTryElementMenu() {
         viewModel.getTryInfo()?.let { (scenario, imageEvent) ->
-            overlayManager.navigateTo(
+            context.getDebuggingNavigator().showTryEventOverlayMenu(
                 context = context,
-                newOverlay = TryEventOverlayMenu(scenario, imageEvent),
-                hideCurrent = true,
+                scenario = scenario,
+                triedElement = imageEvent,
             )
         }
     }

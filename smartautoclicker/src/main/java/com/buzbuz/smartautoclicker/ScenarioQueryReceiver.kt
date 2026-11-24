@@ -25,7 +25,7 @@ import com.buzbuz.smartautoclicker.core.domain.IRepository
 import com.buzbuz.smartautoclicker.core.dumb.domain.IDumbRepository
 import com.buzbuz.smartautoclicker.core.dumb.engine.DumbEngine
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
-import com.buzbuz.smartautoclicker.localservice.LocalServiceProvider
+import com.buzbuz.smartautoclicker.core.common.accessibility.domain.LocalAccessibilityServiceConnection
 
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +68,7 @@ class ScenarioQueryReceiver : BroadcastReceiver() {
     @Inject lateinit var smartRepository: IRepository
     @Inject lateinit var dumbRepository: IDumbRepository
     @Inject lateinit var smartProcessingRepository: SmartProcessingRepository
+    @Inject lateinit var localServiceConnection: LocalAccessibilityServiceConnection
     @Inject lateinit var dumbEngine: DumbEngine
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -128,7 +129,7 @@ class ScenarioQueryReceiver : BroadcastReceiver() {
 
     /** Build the JSON status of the currently loaded Smart or Dumb scenario, if any. */
     private suspend fun buildStatus(): String {
-        val smartId = smartProcessingRepository.getScenarioId()?.databaseId
+        val smartId = smartProcessingRepository.scenarioId.value?.databaseId
         val dumbId = withTimeoutOrNull(QUERY_TIMEOUT_MS) { dumbEngine.dumbScenario.first() }?.id?.databaseId
 
         val loadedId: Long?
@@ -157,7 +158,7 @@ class ScenarioQueryReceiver : BroadcastReceiver() {
         }
 
         return JSONObject()
-            .put("serviceRunning", LocalServiceProvider.isServiceStarted())
+            .put("serviceRunning", localServiceConnection.isServiceStarted())
             .put("scenarioLoaded", loadedId != null)
             .put("scenarioId", loadedId ?: JSONObject.NULL)
             .put("scenarioName", loadedName ?: JSONObject.NULL)

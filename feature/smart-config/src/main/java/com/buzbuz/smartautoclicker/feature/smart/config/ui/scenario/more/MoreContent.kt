@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 Kevin Buzeau
+ * Copyright (C) 2026 Kevin Buzeau
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,13 +17,13 @@
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.more
 
 import android.content.Context
-import android.content.Intent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.buzbuz.smartautoclicker.core.common.navigation.getDebuggingNavigator
 
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.implementation.navbar.NavBarDialogContent
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.implementation.navbar.viewModels
@@ -37,7 +37,8 @@ import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setupDescriptions
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.ContentMoreBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
-import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.report.DebugReportDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.config.CountersConfigDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.more.debugview.DebugViewSettingsDialog
 
 import kotlinx.coroutines.launch
 
@@ -53,16 +54,16 @@ class MoreContent(appContext: Context) : NavBarDialogContent(appContext) {
 
     override fun onCreateView(container: ViewGroup): ViewGroup {
         viewBinding = ContentMoreBinding.inflate(LayoutInflater.from(context), container, false).apply {
-            fieldStartTutorial.apply {
-                setTitle(context.getString(R.string.field_tutorial_title))
-                setupDescriptions(listOf(context.getString(R.string.field_tutorial_desc)))
-                setOnClickListener(::onTutorialClicked)
-            }
-
             fieldDebugOverlay.apply {
                 setTitle(context.getString(R.string.field_show_debug_view_title))
                 setDescription(context.getString(R.string.field_show_debug_view_desc))
                 setOnClickListener(viewModel::toggleIsDebugViewEnabled)
+            }
+
+            fieldDebugViewSettings.apply {
+                setTitle(context.getString(R.string.field_debug_view_settings_title))
+                setDescription(context.getString(R.string.field_debug_view_settings_desc))
+                setOnClickListener { debounceUserInteraction { showDebugViewSettingsDialog() } }
             }
 
             fieldDebugReport.apply {
@@ -81,6 +82,12 @@ class MoreContent(appContext: Context) : NavBarDialogContent(appContext) {
                 )
                 setOnClickListener { debounceUserInteraction { showDebugReport() } }
             }
+
+            fieldCounters.apply {
+                setTitle(context.getString(R.string.field_counters_title))
+                setOnClickListener(viewModel::toggleIsDebugReportEnabled)
+                setOnClickListener { debounceUserInteraction { showCountersConfigDialog() } }
+            }
         }
 
         return viewBinding.root
@@ -92,6 +99,7 @@ class MoreContent(appContext: Context) : NavBarDialogContent(appContext) {
                 launch { viewModel.isDebugViewEnabled.collect(viewBinding.fieldDebugOverlay::setChecked) }
                 launch { viewModel.isDebugReportEnabled.collect(viewBinding.fieldDebugReport::setChecked) }
                 launch { viewModel.showDebugReportEnabled.collect(::updateDebugReportAvailability) }
+                launch { viewModel.counterFieldDescription.collect(::updateCountersDesc) }
             }
         }
     }
@@ -100,15 +108,8 @@ class MoreContent(appContext: Context) : NavBarDialogContent(appContext) {
         if (buttonType == DialogNavigationButton.SAVE) viewModel.saveConfig()
     }
 
-    private fun onTutorialClicked() {
-        debounceUserInteraction {
-            dialogController.back()
-
-            val intent = Intent()
-                .setComponent(viewModel.getTutorialActivityComponent())
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-        }
+    private fun updateCountersDesc(desc: String) {
+        viewBinding.fieldCounters.setDescription(desc)
     }
 
     private fun updateDebugReportAvailability(isAvailable: Boolean) {
@@ -119,9 +120,20 @@ class MoreContent(appContext: Context) : NavBarDialogContent(appContext) {
     }
 
     private fun showDebugReport() {
+        context.getDebuggingNavigator().showDebugReportDialog(context)
+    }
+
+    private fun showDebugViewSettingsDialog() {
         dialogController.overlayManager.navigateTo(
             context = context,
-            newOverlay = DebugReportDialog(),
+            newOverlay = DebugViewSettingsDialog(),
+        )
+    }
+
+    private fun showCountersConfigDialog() {
+        dialogController.overlayManager.navigateTo(
+            context = context,
+            newOverlay = CountersConfigDialog(),
         )
     }
 }

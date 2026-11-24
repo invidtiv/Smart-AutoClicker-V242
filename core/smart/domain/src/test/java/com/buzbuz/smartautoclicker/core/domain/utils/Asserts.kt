@@ -18,24 +18,24 @@ package com.buzbuz.smartautoclicker.core.domain.utils
 
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
+import com.buzbuz.smartautoclicker.core.domain.model.action.Gesture
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
-import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
 import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 
-fun assertSameEventListNoIdCheck(expected: List<ImageEvent>, actual: List<ImageEvent>) {
+fun assertSameEventListNoIdCheck(expected: List<ScreenEvent>, actual: List<ScreenEvent>) {
     forEachExpectedAndActual(expected, actual) { expectedEvent, actualEvent ->
         assertSameEventNoIdCheck(expectedEvent, actualEvent)
     }
 }
 
-private fun assertSameEventNoIdCheck(expected: ImageEvent, actual: ImageEvent) {
+private fun assertSameEventNoIdCheck(expected: ScreenEvent, actual: ScreenEvent) {
     assertTrue(
         "Events content are not the same",
         expected.name == actual.name
@@ -57,19 +57,27 @@ private fun assertSameEventNoIdCheck(expected: ImageEvent, actual: ImageEvent) {
     }
 }
 
-private fun assertSameConditionNoIdCheck(expected: ImageCondition, actual: ImageCondition) = assertTrue(
+private fun assertSameConditionNoIdCheck(expected: ScreenCondition, actual: ScreenCondition) = assertTrue(
     "Conditions are not the same",
-    expected.name == actual.name
-            && expected.shouldBeDetected == actual.shouldBeDetected
-            && expected.area == actual.area
-            && expected.detectionType == actual.detectionType
-            && expected.threshold == actual.threshold
+    when {
+        expected is ScreenCondition.Color && actual is ScreenCondition.Color -> expected.name == actual.name
+                && expected.shouldBeDetected == actual.shouldBeDetected
+                && expected.color == actual.color
+                && expected.detectionArea == actual.detectionArea
+                && expected.threshold == actual.threshold
+        expected is ScreenCondition.Image && actual is ScreenCondition.Image -> expected.name == actual.name
+                && expected.shouldBeDetected == actual.shouldBeDetected
+                && expected.area == actual.area
+                && expected.detectionType == actual.detectionType
+                && expected.threshold == actual.threshold
+        else -> false
+    }
 )
 
 private fun assertSameActionNoIdCheck(expected: Action, actual: Action) {
     when {
         expected is Click && actual is Click -> assertSameClickNoIdCheck(expected, actual)
-        expected is Swipe && actual is Swipe -> assertSameSwipeNoIdCheck(expected, actual)
+        expected is Gesture && actual is Gesture -> assertSameGestureNoIdCheck(expected, actual)
         expected is Pause && actual is Pause -> assertSamePauseNoIdCheck(expected, actual)
         expected is Intent && actual is Intent -> assertSameIntentNoIdCheck(expected, actual)
         expected is ToggleEvent && actual is ToggleEvent -> assertSameToggleEventNoIdCheck(expected, actual)
@@ -81,20 +89,14 @@ private fun assertSameClickNoIdCheck(expected: Click, actual: Click) = assertTru
     "Clicks are not the same",
     expected.name == actual.name
             && expected.pressDuration == actual.pressDuration
-            && expected.positionType == actual.positionType
-            && expected.position?.x == actual.position?.x
-            && expected.position?.y == actual.position?.y
-            && expected.clickOnConditionId == actual.clickOnConditionId
+            && expected.position == actual.position
+            && expected.offset == actual.offset
 )
 
-private fun assertSameSwipeNoIdCheck(expected: Swipe, actual: Swipe) = assertTrue(
-    "Swipes are not the same",
+private fun assertSameGestureNoIdCheck(expected: Gesture, actual: Gesture) = assertTrue(
+    "Gestures are not the same",
     expected.name == actual.name
-            && expected.swipeDuration == actual.swipeDuration
-            && expected.from?.x == actual.from?.x
-            && expected.from?.y == actual.from?.y
-            && expected.to?.x == actual.to?.x
-            && expected.to?.y == actual.to?.y
+            && expected.fingers.size == actual.fingers.size
 )
 
 private fun assertSamePauseNoIdCheck(expected: Pause, actual: Pause) = assertTrue(

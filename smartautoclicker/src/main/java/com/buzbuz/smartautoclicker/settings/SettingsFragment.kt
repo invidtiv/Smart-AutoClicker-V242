@@ -20,18 +20,18 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+
 import com.buzbuz.smartautoclicker.R
+import com.buzbuz.smartautoclicker.core.common.navigation.getRevenueNavigator
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setChecked
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setDescription
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setOnClickListener
 import com.buzbuz.smartautoclicker.core.ui.bindings.fields.setTitle
-
 import com.buzbuz.smartautoclicker.databinding.FragmentSettingsBinding
 
 import dagger.hilt.android.AndroidEntryPoint
@@ -42,6 +42,7 @@ class SettingsFragment : Fragment() {
 
     private val viewModel: SettingsViewModel by viewModels()
     private lateinit var viewBinding: FragmentSettingsBinding
+
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         viewBinding = FragmentSettingsBinding.inflate(inflater, container, false)
@@ -75,6 +76,12 @@ class SettingsFragment : Fragment() {
             setOnClickListener(viewModel::toggleForceEntireScreenCapture)
         }
 
+        viewBinding.fieldShowOnLockScreen.apply {
+            setTitle(requireContext().getString(R.string.field_show_on_lock_screen_title))
+            setDescription(requireContext().getString(R.string.field_show_on_lock_screen_desc))
+            setOnClickListener(viewModel::toggleShowOnLockScreen)
+        }
+
         viewBinding.fieldInputBlockWorkaround.apply {
             setTitle(requireContext().getString(R.string.field_input_block_workaround_title))
             setDescription(requireContext().getString(R.string.field_input_block_workaround_desc))
@@ -88,7 +95,10 @@ class SettingsFragment : Fragment() {
 
         viewBinding.fieldRemoveAds.apply {
             setTitle(requireContext().getString(R.string.field_remove_ads))
-            setOnClickListener { viewModel.showPurchaseActivity(requireActivity()) }
+            setOnClickListener {
+                requireContext().getRevenueNavigator()
+                    .startPurchaseActivity(requireContext())
+            }
         }
 
         viewBinding.fieldTroubleshooting.apply {
@@ -102,6 +112,7 @@ class SettingsFragment : Fragment() {
                 launch { viewModel.isLegacyActionUiEnabled.collect(viewBinding.fieldLegacyActionsUi::setChecked) }
                 launch { viewModel.isLegacyNotificationUiEnabled.collect(viewBinding.fieldLegacyNotificationUi::setChecked) }
                 launch { viewModel.isEntireScreenCaptureForced.collect(viewBinding.fieldForceEntireScreen::setChecked) }
+                launch { viewModel.isShowOnLockScreenEnabled.collect(viewBinding.fieldShowOnLockScreen::setChecked) }
                 launch { viewModel.isInputWorkaroundEnabled.collect(viewBinding.fieldInputBlockWorkaround::setChecked) }
                 launch { viewModel.shouldShowInputBlockWorkaround.collect(::updateInputBlockWorkaroundVisibility) }
                 launch { viewModel.shouldShowEntireScreenCapture.collect(::updateForceEntireScreenVisibility) }

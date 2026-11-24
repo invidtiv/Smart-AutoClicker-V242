@@ -29,18 +29,19 @@ import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.IO
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.Main
 import com.buzbuz.smartautoclicker.core.base.dumpWithTimeout
+import com.buzbuz.smartautoclicker.core.base.extensions.setCrashKey
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.domain.IRepository
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.processing.data.DetectorEngine
 import com.buzbuz.smartautoclicker.core.processing.data.DetectorState
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import com.buzbuz.smartautoclicker.core.processing.domain.model.toDetectionState
 import com.buzbuz.smartautoclicker.core.processing.domain.trying.ActionTry
-import com.buzbuz.smartautoclicker.core.processing.domain.trying.ImageConditionTry
+import com.buzbuz.smartautoclicker.core.processing.domain.trying.ScreenConditionTry
 import com.buzbuz.smartautoclicker.core.processing.domain.trying.ImageEventTry
 import com.buzbuz.smartautoclicker.core.processing.domain.trying.ScenarioTry
 
@@ -128,6 +129,10 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
 
     init {
         shouldKeepScreenOn.onEach(::updateWakeLockState).launchIn(coroutineScopeIo)
+        detectionState
+            .distinctUntilChanged()
+            .onEach { state -> setCrashKey(KEY_DETECTION_STATE, state.name) }
+            .launchIn(coroutineScopeIo)
     }
 
     override fun setScenarioId(identifier: Identifier, markAsUsed: Boolean) {
@@ -142,8 +147,6 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
         projectionErrorHandler = handler
     }
 
-    override fun getScenarioId(): Identifier? = _scenarioId.value
-
     override fun isRunning(): Boolean =
         detectorEngine.state.value == DetectorState.DETECTING
 
@@ -156,14 +159,16 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
     override suspend fun startDetection(context: Context, liveDebugging: Boolean, generateReport: Boolean, autoStopDuration: Duration?) {
         val id = scenarioId.value?.databaseId ?: return
         val scenario = scenarioRepository.getScenario(id) ?: return
-        val events = scenarioRepository.getImageEvents(id)
+        val events = scenarioRepository.getScreenEvents(id)
         val triggerEvents = scenarioRepository.getTriggerEvents(id)
+        val counters = scenarioRepository.getCounters(id)
 
         detectorEngine.startDetection(
             context = context,
             scenario = scenario,
-            imageEvents = events,
+            screenEvents = events,
             triggerEvents = triggerEvents,
+            counters = counters,
             liveDebugging = liveDebugging,
             generateReport = generateReport,
         )
@@ -185,45 +190,48 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
 
     override fun stopScreenRecord() {
         projectionErrorHandler = null
-
-        detectorEngine.apply {
-            stopScreenRecord()
-            clear()
-        }
+        detectorEngine.stopScreenRecord()
 
         _scenarioId.value = null
     }
 
-    override fun tryEvent(context: Context, scenario: Scenario, event: ImageEvent) {
-        val triedElement = ImageEventTry(scenario, event)
+    override suspend fun tryEvent(context: Context, scenario: Scenario, event: ScreenEvent) {
+        val counters = scenarioRepository.getCounters(scenario.id.databaseId)
+        val triedElement = ImageEventTry(scenario, counters, event)
+
         tryElement(
             context,
             triedElement,
         )
     }
 
-    override fun tryImageCondition(context: Context, scenario: Scenario, condition: ImageCondition) {
-        val triedElement = ImageConditionTry(scenario, condition)
+    override suspend fun tryScreenCondition(context: Context, scenario: Scenario, condition: ScreenCondition) {
+        val counters = scenarioRepository.getCounters(scenario.id.databaseId)
+        val triedElement = ScreenConditionTry(scenario, counters, condition)
+
         tryElement(
             context = context,
             elementTry = triedElement,
         )
     }
 
-    override fun tryAction(context: Context,  scenario: Scenario, action: Action) {
+    override suspend fun tryAction(context: Context,  scenario: Scenario, action: Action) {
+        val counters = scenarioRepository.getCounters(scenario.id.databaseId)
+
         tryElement(
             context = context,
-            elementTry = ActionTry(scenario, action),
+            elementTry = ActionTry(scenario, counters, action),
         )
     }
 
     private fun tryElement(context: Context, elementTry: ScenarioTry) {
-        Log.d(TAG, "Trying element: Scenario=${elementTry.scenario}; ImageEvents=${elementTry.imageEvents}")
+        Log.d(TAG, "Trying element: Scenario=${elementTry.scenario}; ImageEvents=${elementTry.screenEvents}")
         detectorEngine.startDetection(
             context = context,
             scenario = elementTry.scenario,
-            imageEvents = elementTry.imageEvents,
+            screenEvents = elementTry.screenEvents,
             triggerEvents = elementTry.triggerEvents,
+            counters = elementTry.counters,
             liveDebugging = true,
             generateReport = false,
         )
@@ -252,6 +260,7 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
 }
 
 private const val TAG = "SmartProcessingRepository"
+private const val KEY_DETECTION_STATE = "detection_state"
 
 /** The minimum detection quality for the algorithm. */
 const val DETECTION_QUALITY_MIN = com.buzbuz.smartautoclicker.core.detection.DETECTION_QUALITY_MIN

@@ -27,16 +27,16 @@ import com.buzbuz.smartautoclicker.core.domain.model.OR
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
+import com.buzbuz.smartautoclicker.core.domain.model.action.Gesture
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
 import com.buzbuz.smartautoclicker.core.domain.model.action.Screenshot
 import com.buzbuz.smartautoclicker.core.domain.model.action.SetText
-import com.buzbuz.smartautoclicker.core.domain.model.action.Swipe
 import com.buzbuz.smartautoclicker.core.domain.model.action.SystemAction
 import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
@@ -47,7 +47,7 @@ import com.buzbuz.smartautoclicker.core.smart.debugging.domain.usecase.GetDebugL
 import com.buzbuz.smartautoclicker.feature.smart.debugging.R
 import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.TryEventActionsItem
 import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.EventResultUiState
-import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.ImageConditionResultUiState
+import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.ScreenConditionResultUiState
 import com.buzbuz.smartautoclicker.feature.smart.debugging.ui.dialog.live.uistate.mapping.toConditionUiState
 
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -82,10 +82,10 @@ class TryElementViewModel @Inject constructor(
             if (isPlaying) result?.toUiState(context) else null
         }
 
-    fun startTry(context: Context, scenario: Scenario, imageEvent: ImageEvent) {
+    fun startTry(context: Context, scenario: Scenario, screenEvent: ScreenEvent) {
         viewModelScope.launch {
-            delay(500)
-            smartProcessingRepository.tryEvent(context, scenario, imageEvent)
+            delay(500.milliseconds)
+            smartProcessingRepository.tryEvent(context, scenario, screenEvent)
         }
     }
 
@@ -107,9 +107,9 @@ private fun DebugLiveEventOccurrence.toUiState(context: Context): EventResultUiS
         detectionResults = conditionsResults.toUiState(),
     )
 
-private fun List<DebugLiveEventConditionResult>.toUiState(): List<ImageConditionResultUiState> =
+private fun List<DebugLiveEventConditionResult>.toUiState(): List<ScreenConditionResultUiState> =
     mapNotNull { result ->
-        if (result !is DebugLiveEventConditionResult.Image) return@mapNotNull null
+        if (result !is DebugLiveEventConditionResult.Screen) return@mapNotNull null
         else result.toConditionUiState()
     }
 
@@ -123,7 +123,7 @@ private fun List<Action>.toActionItems(): List<TryEventActionsItem> =
 @DrawableRes
 private fun Event.getDebugIcon(): Int =
     when (this) {
-        is ImageEvent -> R.drawable.ic_condition
+        is ScreenEvent -> R.drawable.ic_condition
         is TriggerEvent -> R.drawable.ic_trigger_event
     }
 
@@ -137,7 +137,7 @@ private fun Action.getDebugIcon(): Int =
         is Pause -> R.drawable.ic_wait
         is Screenshot -> R.drawable.ic_capture
         is SetText -> R.drawable.ic_action_set_text
-        is Swipe -> R.drawable.ic_swipe
+        is Gesture -> R.drawable.ic_gesture
         is SystemAction -> R.drawable.ic_action_system
         is ToggleEvent -> R.drawable.ic_toggle_event
     }

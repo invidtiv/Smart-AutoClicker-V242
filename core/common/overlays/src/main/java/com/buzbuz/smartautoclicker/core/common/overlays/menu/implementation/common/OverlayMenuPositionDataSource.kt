@@ -23,6 +23,7 @@ import android.graphics.Point
 import android.util.Log
 
 import androidx.annotation.VisibleForTesting
+import androidx.core.content.edit
 import com.buzbuz.smartautoclicker.core.base.Dumpable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.PrintWriter
@@ -74,13 +75,13 @@ class OverlayMenuPositionDataSource @Inject constructor(
 
         lastLoadedOrientation = orientation
         lastLoadedPosition = when (orientation) {
-            Configuration.ORIENTATION_LANDSCAPE -> Point(
-                sharedPreferences.getInt(PREFERENCE_MENU_X_LANDSCAPE_KEY, 0),
-                sharedPreferences.getInt(PREFERENCE_MENU_Y_LANDSCAPE_KEY, 0),
+            Configuration.ORIENTATION_LANDSCAPE -> loadPosition(
+                xKey = PREFERENCE_MENU_X_LANDSCAPE_KEY,
+                yKey = PREFERENCE_MENU_Y_LANDSCAPE_KEY,
             )
-            Configuration.ORIENTATION_PORTRAIT -> Point(
-                sharedPreferences.getInt(PREFERENCE_MENU_X_PORTRAIT_KEY, 0),
-                sharedPreferences.getInt(PREFERENCE_MENU_Y_PORTRAIT_KEY, 0),
+            Configuration.ORIENTATION_PORTRAIT -> loadPosition(
+                xKey = PREFERENCE_MENU_X_PORTRAIT_KEY,
+                yKey = PREFERENCE_MENU_Y_PORTRAIT_KEY,
             )
             else -> return null
         }
@@ -100,15 +101,15 @@ class OverlayMenuPositionDataSource @Inject constructor(
         Log.d(TAG, "saveMenuPosition for orientation $orientation = $position")
 
         if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            sharedPreferences.edit()
-                .putInt(PREFERENCE_MENU_X_LANDSCAPE_KEY, position.x)
-                .putInt(PREFERENCE_MENU_Y_LANDSCAPE_KEY, position.y)
-                .apply()
+            sharedPreferences.edit {
+                putInt(PREFERENCE_MENU_X_LANDSCAPE_KEY, position.x)
+                putInt(PREFERENCE_MENU_Y_LANDSCAPE_KEY, position.y)
+            }
         } else if (orientation == Configuration.ORIENTATION_PORTRAIT) {
-            sharedPreferences.edit()
-                .putInt(PREFERENCE_MENU_X_PORTRAIT_KEY, position.x)
-                .putInt(PREFERENCE_MENU_Y_PORTRAIT_KEY, position.y)
-                .apply()
+            sharedPreferences.edit {
+                putInt(PREFERENCE_MENU_X_PORTRAIT_KEY, position.x)
+                putInt(PREFERENCE_MENU_Y_PORTRAIT_KEY, position.y)
+            }
         }
     }
 
@@ -140,6 +141,15 @@ class OverlayMenuPositionDataSource @Inject constructor(
 
     fun isPositionLocked(): Boolean =
         lockedMenuPosition != null
+
+    private fun loadPosition(xKey: String, yKey: String): Point? {
+        if (!sharedPreferences.contains(xKey) || !sharedPreferences.contains(yKey)) return null
+
+        return Point(
+            sharedPreferences.getInt(xKey, 0),
+            sharedPreferences.getInt(yKey, 0),
+        )
+    }
 
     override fun dump(writer: PrintWriter, prefix: CharSequence) {
         writer.append(prefix)

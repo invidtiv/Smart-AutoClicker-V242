@@ -35,7 +35,6 @@ dependencies {
     implementation(project(":core:common:display"))
     implementation(project(":core:common:settings"))
     implementation(project(":core:smart:detection"))
+    implementation(project(":core:smart:detection-models"))
     implementation(project(":core:smart:domain"))
-
-    testImplementation(libs.kotlinx.coroutines.test)
 }

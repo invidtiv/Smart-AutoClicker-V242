@@ -23,7 +23,7 @@ package com.buzbuz.smartautoclicker.core.database.entity
 
 /** Type of [EventEntity]. */
 enum class EventType {
-    /** The conditions of the event are images. */
+    /** The conditions of the event are screen conditions. */
     IMAGE_EVENT,
     /** The conditions of the event are triggers. */
     TRIGGER_EVENT,
@@ -37,8 +37,8 @@ enum class EventType {
 enum class ActionType {
     /** A single tap on the screen. */
     CLICK,
-    /** A swipe on the screen. */
-    SWIPE,
+    /** A complex gesture to execute on the screen. */
+    GESTURE,
     /** A pause, waiting before the next action. */
     PAUSE,
     /** An Android Intent, allowing to interact with other applications. */
@@ -58,30 +58,31 @@ enum class ActionType {
 }
 
 
-/**
- * Type of click position for a [ActionType.CLICK].
- * Indicates how to click on the screen for the action.
- */
-enum class ClickPositionType {
-    /** The user must manually select a position to be clicked. */
-    USER_SELECTED,
+enum class GestureFingerMotionType {
+    MOVE,
+    PRESS,
+    RELEASE,
+    WAIT,
+}
+
+/** How long the finger of a [GestureFingerMotionType.RELEASE] stays pressed once its gesture is over. */
+enum class GestureReleaseHoldType {
+    /** Until the conditions of the event are no longer fulfilled. */
+    UNTIL_UNFULFILLED,
+    /** Until all the actions of the event have been executed. */
+    UNTIL_ACTIONS_END,
     /**
-     * Click on the detected condition.
-     * When the condition operator is AND, click on the condition specified by the user.
-     * When the condition operator is OR, click on the condition detected condition.
+     * For a custom duration defined by the user, starting once the gesture is over. The duration is stored in
+     * [GestureFingerMotionEntity.holdDurationMs].
      */
-    ON_DETECTED_CONDITION,
+    FOR_DURATION,
 }
 
-
-/** Types of notification message of a [ActionType.NOTIFICATION]. */
-enum class NotificationMessageType {
-    /** Display the text defined by [ActionEntity.notificationMessageText]. */
-    TEXT,
-    /** Display the value of the counter defined by [ActionEntity.notificationMessageCounterName]. */
-    COUNTER_VALUE;
+enum class CoordinatesType {
+    CONDITION,
+    COUNTER,
+    LITERAL,
 }
-
 
 /**
  * Type of [ConditionEntity].
@@ -91,10 +92,16 @@ enum class NotificationMessageType {
 enum class ConditionType {
     /** Condition fulfilled upon broadcast reception. */
     ON_BROADCAST_RECEIVED,
+    /** Condition fulfilled upon color detected. */
+    ON_COLOR_DETECTED,
     /** Condition fulfilled upon counter value. */
     ON_COUNTER_REACHED,
     /** Condition fulfilled upon image detected. */
     ON_IMAGE_DETECTED,
+    /** Condition fulfilled upon detection of a number matching a predicate. */
+    ON_NUMBER_DETECTED,
+    /** Condition fulfilled upon text detected. */
+    ON_TEXT_DETECTED,
     /** Toggle the enabled state of an event. */
     ON_TIMER_REACHED,
 }
@@ -131,13 +138,37 @@ enum class CounterComparisonOperation {
 
 /**
  * Type of counter value to apply to the [CounterComparisonOperation] or [ChangeCounterOperationType].
- * This allow to perform either an operation or a comparison with a numeral value or the value contained in another counter.
+ * This allows to perform either an operation or a comparison with a numeral value or the value contained in another counter.
  */
 enum class CounterOperationValueType {
     /** The operand is a numeral value. */
     NUMBER,
     /** The operand is a value reference by another counter. */
     COUNTER,
+    /**
+     * The operand is a coordinate of a screen condition detected in the same event.
+     * Only valid for [ChangeCounterOperationType].
+     */
+    CONDITION,
+}
+
+/**
+ * The coordinate of a detected screen condition to use as operand when the [CounterOperationValueType] is
+ * [CounterOperationValueType.CONDITION]. All values are in pixels, relative to the screen.
+ */
+enum class CounterOperationConditionPositionType {
+    /** The bottom edge of the detected condition area. */
+    CONDITION_BOTTOM,
+    /** The horizontal center of the detected condition area. */
+    CONDITION_CENTER_X,
+    /** The vertical center of the detected condition area. */
+    CONDITION_CENTER_Y,
+    /** The left edge of the detected condition area. */
+    CONDITION_LEFT,
+    /** The right edge of the detected condition area. */
+    CONDITION_RIGHT,
+    /** The top edge of the detected condition area. */
+    CONDITION_TOP,
 }
 
 
@@ -172,4 +203,37 @@ enum class SystemActionType {
     HOME,
     /** Open recent apps screen. */
     RECENT_APPS,
+}
+
+
+/** Format used to parse a number detected via OCR. */
+enum class NumberFormatType {
+    /** Automatically detect the format from the number structure. */
+    AUTO,
+    /** Dot is the decimal separator, comma is the thousands separator (e.g. 1,234.56). */
+    DOT_DECIMAL,
+    /** Comma is the decimal separator, dot is the thousands separator (e.g. 1.234,56). */
+    COMMA_DECIMAL,
+}
+
+
+/** DELETED but kept because referenced in migrations/deserialization. */
+enum class NotificationMessageType {
+    TEXT,
+    COUNTER_VALUE;
+}
+
+/**
+ * DELETED but kept because referenced in migrations/deserialization.
+ * The position of a [ActionType.CLICK] is now defined by its press [GestureFingerMotionEntity].
+ */
+enum class ClickPositionType {
+    /** The user must manually select a position to be clicked. */
+    USER_SELECTED,
+    /**
+     * Click on the detected condition.
+     * When the condition operator is AND, click on the condition specified by the user.
+     * When the condition operator is OR, click on the condition detected condition.
+     */
+    ON_DETECTED_CONDITION,
 }

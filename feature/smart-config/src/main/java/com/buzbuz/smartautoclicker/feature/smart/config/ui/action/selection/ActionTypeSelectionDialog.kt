@@ -22,6 +22,7 @@ import com.buzbuz.smartautoclicker.core.common.overlays.base.viewModels
 import com.buzbuz.smartautoclicker.core.common.overlays.dialog.implementation.MultiChoiceDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
+import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
 
 class ActionTypeSelectionDialog(
     choices: List<ActionTypeChoice>,
@@ -35,6 +36,8 @@ class ActionTypeSelectionDialog(
     onCanceled = onCancelledListener,
 ) {
 
+    override fun tutorialMonitoringTag(): String = MonitoredOverlayType.ACTION_TYPE_SELECTION.name
+
     /** View model for this content. */
     private val viewModel: ActionTypeSelectionViewModel by viewModels(
         entryPoint = ScenarioConfigViewModelsEntryPoint::class.java,
@@ -43,13 +46,36 @@ class ActionTypeSelectionDialog(
 
     override fun onStop() {
         super.onStop()
-        viewModel.stopViewMonitoring()
+        viewModel.stopViewCreateClickMonitoring()
+        viewModel.stopViewToggleEventMonitoring()
+        viewModel.stopViewCounterMonitoring()
     }
 
     override fun onChoiceViewBound(choice: ActionTypeChoice, view: View?) {
+        when (choice) {
+            ActionTypeChoice.Click ->
+                if (view != null) viewModel.monitorCreateClickView(view)
+                else viewModel.stopViewCreateClickMonitoring()
+
+            ActionTypeChoice.ToggleEvent ->
+                if (view != null) viewModel.monitorCreateToggleEventView(view)
+                else viewModel.stopViewToggleEventMonitoring()
+
+            ActionTypeChoice.ChangeCounter ->
+                if (view != null) viewModel.monitorCreateCounterView(view)
+                else viewModel.stopViewCounterMonitoring()
+
+            ActionTypeChoice.Copy,
+            ActionTypeChoice.Intent,
+            ActionTypeChoice.Notification,
+            ActionTypeChoice.Pause,
+            ActionTypeChoice.SetText,
+            ActionTypeChoice.Screenshot,
+            ActionTypeChoice.Gesture,
+            ActionTypeChoice.System -> Unit
+        }
         if (choice !is ActionTypeChoice.Click) return
 
-        if (view != null) viewModel.monitorCreateClickView(view)
-        else viewModel.stopViewMonitoring()
+
     }
 }

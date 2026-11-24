@@ -17,9 +17,10 @@
 package com.buzbuz.smartautoclicker.core.smart.debugging.engine.recorder
 
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
+import com.buzbuz.smartautoclicker.core.processing.domain.EventType
 import javax.inject.Inject
 
 internal class DebugReportOverviewRecorder @Inject constructor() {
@@ -31,12 +32,17 @@ internal class DebugReportOverviewRecorder @Inject constructor() {
     val sessionDurationMs: Long
         get() = sessionDurationRecorder.durationMs()
     val averageFrameProcessingDurationMs: Long
-        get() = totalFrameProcessingDurationMs / frameCount
+        get() =
+            if (frameCount > 0) totalFrameProcessingDurationMs / frameCount
+            else 0
 
     var scenarioId: Long = -1
         private set
     var frameCount: Long = 0
         private set
+    var isProcessingFrame: Boolean = false
+        private set
+    private var lastProcessedEventType: EventType? = null
     var imageEventFulfilledCount: Int = 0
         private set
     var triggerEventFulfilledCount: Int = 0
@@ -48,27 +54,37 @@ internal class DebugReportOverviewRecorder @Inject constructor() {
         sessionDurationRecorder.start()
     }
 
-    fun onFrameProcessingStarted() {
-        frameCount += 1
+    /** @param eventType the type of the events list starting its processing on the current frame. */
+    fun onFrameProcessingStarted(eventType: EventType) {
+        // The screen events are processed on the same frame as the trigger events processed right before them
+        if (eventType == EventType.Trigger || lastProcessedEventType != EventType.Trigger) frameCount += 1
+        lastProcessedEventType = eventType
+        isProcessingFrame = true
         frameProcessingDurationRecorder.start()
     }
 
     fun onActionsExecuted(event: Event) {
         when (event) {
-            is ImageEvent -> imageEventFulfilledCount += 1
+            is ScreenEvent -> imageEventFulfilledCount += 1
             is TriggerEvent -> triggerEventFulfilledCount += 1
         }
     }
 
-    fun onFrameProcessingStopped() {
+    /** @param eventType the type of the events list that completed its processing, or null if it was cancelled. */
+    fun onFrameProcessingStopped(eventType: EventType?) {
         totalFrameProcessingDurationMs += frameProcessingDurationRecorder.durationMs()
         frameProcessingDurationRecorder.reset()
+        isProcessingFrame = false
+        // Only a completed trigger events list can be followed by screen events on the same frame
+        if (eventType != EventType.Trigger) lastProcessedEventType = null
     }
 
     fun reset() {
         sessionDurationRecorder.reset()
         scenarioId = 0
         frameCount = 0
+        isProcessingFrame = false
+        lastProcessedEventType = null
         totalFrameProcessingDurationMs = 0
         imageEventFulfilledCount = 0
         triggerEventFulfilledCount = 0

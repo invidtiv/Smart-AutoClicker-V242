@@ -21,8 +21,11 @@ import androidx.room.Database
 
 import com.buzbuz.smartautoclicker.core.database.entity.ActionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.ConditionEntity
+import com.buzbuz.smartautoclicker.core.database.entity.CountersEntity
 import com.buzbuz.smartautoclicker.core.database.entity.EventEntity
 import com.buzbuz.smartautoclicker.core.database.entity.EventToggleEntity
+import com.buzbuz.smartautoclicker.core.database.entity.GestureFingerEntity
+import com.buzbuz.smartautoclicker.core.database.entity.GestureFingerMotionEntity
 import com.buzbuz.smartautoclicker.core.database.entity.IntentExtraEntity
 import com.buzbuz.smartautoclicker.core.database.entity.ScenarioEntity
 import com.buzbuz.smartautoclicker.core.database.entity.ScenarioStatsEntity
@@ -40,8 +43,11 @@ import javax.inject.Singleton
         IntentExtraEntity::class,
         EventToggleEntity::class,
         ScenarioStatsEntity::class,
+        CountersEntity::class,
+        GestureFingerEntity::class,
+        GestureFingerMotionEntity::class,
     ],
-    version = CLICK_DATABASE_VERSION,
+    version = DATABASE_VERSION,
     exportSchema = true,
     autoMigrations = [
         AutoMigration (from = 7, to = 8),
@@ -53,9 +59,8 @@ import javax.inject.Singleton
         AutoMigration (from = 16, to = 17),
         AutoMigration (from = 17, to = 18),
         AutoMigration (from = 18, to = 19),
+        AutoMigration (from = 20, to = 21),
+        AutoMigration (from = 22, to = 23),
     ]
 )
 abstract class ClickDatabase : ScenarioDatabase()
-
-/** Current version of the database. */
-const val CLICK_DATABASE_VERSION = 19

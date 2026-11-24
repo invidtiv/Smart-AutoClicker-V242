@@ -30,16 +30,17 @@ import com.buzbuz.smartautoclicker.core.domain.IRepository
 import com.buzbuz.smartautoclicker.core.domain.ext.getConditionBitmap
 import com.buzbuz.smartautoclicker.core.domain.model.AND
 import com.buzbuz.smartautoclicker.core.domain.model.OR
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
-import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition.OnCounterCountReached.ComparisonOperation
-import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition.OnCounterCountReached.ComparisonOperation.EQUALS
-import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition.OnCounterCountReached.ComparisonOperation.GREATER
-import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition.OnCounterCountReached.ComparisonOperation.GREATER_OR_EQUALS
-import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition.OnCounterCountReached.ComparisonOperation.LOWER
-import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition.OnCounterCountReached.ComparisonOperation.LOWER_OR_EQUALS
+import com.buzbuz.smartautoclicker.core.domain.model.counter.ComparisonOperation
+import com.buzbuz.smartautoclicker.core.domain.model.counter.ComparisonOperation.EQUALS
+import com.buzbuz.smartautoclicker.core.domain.model.counter.ComparisonOperation.GREATER
+import com.buzbuz.smartautoclicker.core.domain.model.counter.ComparisonOperation.GREATER_OR_EQUALS
+import com.buzbuz.smartautoclicker.core.domain.model.counter.ComparisonOperation.LOWER
+import com.buzbuz.smartautoclicker.core.domain.model.counter.ComparisonOperation.LOWER_OR_EQUALS
+import com.buzbuz.smartautoclicker.core.domain.model.counter.CounterOperationValue
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportConditionResult
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportEventOccurrence
@@ -60,6 +61,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.math.BigDecimal
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -99,7 +101,7 @@ class DebugConditionContentViewModel @Inject constructor(
      * @param condition the condition to load the bitmap of.
      * @param onBitmapLoaded the callback notified upon completion.
      */
-    fun getConditionBitmap(condition: ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit): Job =
+    fun getConditionBitmap(condition: ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit): Job =
         viewModelScope.launch(ioDispatcher) {
             try {
                 val bitmap = bitmapRepository.getConditionBitmap(condition)
@@ -113,8 +115,10 @@ class DebugConditionContentViewModel @Inject constructor(
     fun setOccurrence(scenarioId: Long, occurrence: DebugReportEventOccurrence) {
         viewModelScope.launch {
             val event = when (occurrence) {
-                is DebugReportEventOccurrence.ImageEvent -> smartRepository.getImageEvents(scenarioId)
-                is DebugReportEventOccurrence.TriggerEvent -> smartRepository.getTriggerEvents(scenarioId)
+                is DebugReportEventOccurrence.ScreenEvent,
+                is DebugReportEventOccurrence.HeldEventCheck.Screen -> smartRepository.getScreenEvents(scenarioId)
+                is DebugReportEventOccurrence.TriggerEvent,
+                is DebugReportEventOccurrence.HeldEventCheck.Trigger -> smartRepository.getTriggerEvents(scenarioId)
             }.findWithId(occurrence.eventId) ?: return@launch
 
             eventOccurrence.update { event to occurrence }
@@ -133,19 +137,19 @@ class DebugConditionContentViewModel @Inject constructor(
         event: Event,
     ): List<EventOccurrenceItem> =
         when (event) {
-            is ImageEvent -> (this@toItems as? List<DebugReportConditionResult.ImageCondition>)?.toImageItems(context, event)
+            is ScreenEvent -> (this@toItems as? List<DebugReportConditionResult.ScreenCondition>)?.toImageItems(context, event)
             is TriggerEvent -> (this@toItems as? List<DebugReportConditionResult.TriggerCondition>)?.toTriggerItems(context, event)
         } ?: emptyList()
 
-    private fun List<DebugReportConditionResult.ImageCondition>.toImageItems(
+    private fun List<DebugReportConditionResult.ScreenCondition>.toImageItems(
         context: Context,
-        event: ImageEvent,
+        event: ScreenEvent,
     ): List<EventOccurrenceItem> =
         event.conditions
             .sortedBy { condition -> condition.priority }
             .mapNotNull { condition ->
                 this@toImageItems.find { result -> condition.id.databaseId == result.conditionId }?.let { result ->
-                    EventOccurrenceItem.Image(
+                    EventOccurrenceItem.Screen(
                         id = result.conditionId,
                         condition = condition,
                         conditionName = condition.name,
@@ -187,7 +191,7 @@ class DebugConditionContentViewModel @Inject constructor(
                 R.string.item_event_occurrence_details_trigger_desc_counter,
                 counterName,
                 comparisonOperation.getComparisonOperationDisplayName(context),
-                counterValue.value.toString(),
+                counterValue.toNaturalDisplayString(),
             )
             is TriggerCondition.OnTimerReached -> context.getString(
                 R.string.item_event_occurrence_details_trigger_desc_timer,
@@ -231,4 +235,16 @@ class DebugConditionContentViewModel @Inject constructor(
 
     private fun Int.toMinimumConfidence(): Double =
         100.00 - this
+
+    private fun Double.toNaturalDisplayString(): String {
+        if (!isFinite()) return toString()
+        return BigDecimal.valueOf(this).stripTrailingZeros().toPlainString()
+    }
+
+    private fun CounterOperationValue.toNaturalDisplayString(): String =
+        when (this) {
+            is CounterOperationValue.Counter -> counterName
+            is CounterOperationValue.Number -> value.toNaturalDisplayString()
+            is CounterOperationValue.Condition -> "?"
+        }
 }

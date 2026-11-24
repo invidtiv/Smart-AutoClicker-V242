@@ -23,6 +23,7 @@ import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import androidx.core.view.children
+import androidx.core.view.isGone
 import androidx.core.view.marginEnd
 import androidx.core.view.marginStart
 
@@ -124,27 +125,48 @@ internal class OverlayMenuResizeController(
     }
 
     fun measureMenuSize(): Size {
-        resizedContainer.measure(MeasureSpec.EXACTLY, MeasureSpec.EXACTLY)
+        resizedContainer.measure(
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
 
-        // Get the height of all children + the padding
-        val height = resizedContainer.children.fold(0) { acc, child ->
-            acc + (if (child.visibility == View.GONE) 0 else child.height)
+        // Get the height of all children + the padding.
+        // Use measuredHeight as fallback for views that are now visible but not yet laid out (height == 0).
+        val itemsHeight = resizedContainer.children.fold(0) { acc, child ->
+            acc + (if (child.isGone) 0 else maxOf(child.height, child.measuredHeight))
         } + resizedContainer.paddingTop + resizedContainer.paddingBottom
 
         val firstChild = (backgroundViewGroup.getChildAt(0) as? ViewGroup)
-        val width = if (firstChild == null || firstChild.id == resizedContainer.id) {
-            resizedContainer.width
-        } else {
-            firstChild.children.fold(0) { acc, child ->
-                acc + (
-                    if (child.visibility == View.GONE) 0
-                    else child.width + child.marginStart + child.marginEnd
-                )
-            }
+        if (firstChild == null || firstChild.id == resizedContainer.id) {
+            return Size(resizedContainer.width, itemsHeight)
         }
 
-        return Size(width, height)
+        // The menu items can be displayed next to other views (such as a debug panel) that can be bigger than them.
+        // Measured size is used as views that have just been made visible are not laid out yet.
+        firstChild.measure(
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+
+        return Size(
+            maxOf(firstChild.visibleHorizontalContentSpan(), firstChild.measuredWidth),
+            maxOf(itemsHeight, firstChild.measuredHeight),
+        )
     }
+}
+
+private fun ViewGroup.visibleHorizontalContentSpan(): Int {
+    var leftBound = Int.MAX_VALUE
+    var rightBound = Int.MIN_VALUE
+
+    children
+        .filterNot { it.isGone }
+        .forEach { child ->
+            leftBound = minOf(leftBound, child.left - child.marginStart)
+            rightBound = maxOf(rightBound, child.right + child.marginEnd)
+        }
+
+    return if (leftBound == Int.MAX_VALUE) 0 else rightBound - leftBound
 }
 
 private data class OverlayTransition(

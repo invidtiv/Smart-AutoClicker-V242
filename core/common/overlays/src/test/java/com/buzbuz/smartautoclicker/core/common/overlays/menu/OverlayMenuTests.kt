@@ -24,6 +24,7 @@ import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.ImageButton
 import androidx.annotation.IdRes
@@ -31,6 +32,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.buzbuz.smartautoclicker.core.common.overlays.di.OverlaysEntryPoint
 import com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.common.OverlayMenuPositionDataSource
 import com.buzbuz.smartautoclicker.core.common.overlays.testutils.captureWindowManagerAddedMenuView
+import com.buzbuz.smartautoclicker.core.common.overlays.testutils.mockSystemService
 import com.buzbuz.smartautoclicker.core.common.overlays.testutils.captureWindowManagerAddedViews
 import com.buzbuz.smartautoclicker.core.display.config.DisplayConfigManager
 import com.buzbuz.smartautoclicker.core.display.di.DisplayEntryPoint
@@ -161,6 +163,7 @@ class OverlayMenuTests {
         mockWhen(mockMenu.findViewById<ViewGroup>(R.id.menu_items)).thenReturn(mockMenu)
         mockWhen(mockMenu.findViewById<ViewGroup>(R.id.menu_background)).thenReturn(mockMenu)
         mockWhen(mockMenu.context).thenReturn(mockContext)
+        mockWhen(mockMenu.viewTreeObserver).thenReturn(mock(ViewTreeObserver::class.java))
         mockWhen(overlayMenuControllerImpl.onCreateMenu(mockLayoutInflater)).thenReturn(mockMenu)
         mockWhen(overlayMenuControllerImpl.onCreateOverlayView()).thenReturn(mockOverlay)
     }
@@ -177,8 +180,8 @@ class OverlayMenuTests {
         // Mock Android managers
         mockWhen(mockContext.applicationContext).thenReturn(mockContext)
         mockWhen(mockContext.resources).thenReturn(mockResources)
-        mockWhen(mockContext.getSystemService(LayoutInflater::class.java)).thenReturn(mockLayoutInflater)
-        mockWhen(mockContext.getSystemService(WindowManager::class.java)).thenReturn(mockWindowManager)
+        mockContext.mockSystemService(LayoutInflater::class.java, Context.LAYOUT_INFLATER_SERVICE, mockLayoutInflater)
+        mockContext.mockSystemService(WindowManager::class.java, Context.WINDOW_SERVICE, mockWindowManager)
         mockWhen(mockContext.getSharedPreferences(OverlayMenuPositionDataSource.PREFERENCE_NAME, Context.MODE_PRIVATE))
             .thenReturn(mockSharedPrefs)
 

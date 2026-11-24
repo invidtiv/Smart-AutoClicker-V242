@@ -34,8 +34,8 @@ import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.EventDialog
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.copy.EventCopyDialog
-import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.model.event.UiTriggerEvent
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.copy.event.EventCopyDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.event.UiTriggerEvent
 
 import kotlinx.coroutines.launch
 
@@ -117,8 +117,9 @@ class TriggerEventListContent(appContext: Context) : NavBarDialogContent(appCont
             context = context,
             newOverlay = EventCopyDialog(
                 requestTriggerEvents = true,
-                onEventSelected = { event ->
-                    showTriggerEventConfigDialog(viewModel.createNewEvent(context, event as? TriggerEvent))
+                onEventsSelected = { events ->
+                    if (events.size != 1) return@EventCopyDialog
+                    (events[0] as? TriggerEvent)?.let { event -> showTriggerEventConfigDialog(event) }
                 },
             ),
         )

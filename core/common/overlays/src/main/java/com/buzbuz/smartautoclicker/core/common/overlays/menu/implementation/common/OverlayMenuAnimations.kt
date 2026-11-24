@@ -60,13 +60,27 @@ internal class OverlayMenuAnimations : Dumpable {
 
     fun startShowAnimation(view: View, overlayView: View? = null, onAnimationEnded: () -> Unit) {
         if (showAnimationIsRunning) return
+        showAnimationIsRunning = true
 
         Log.d(TAG, "Start show animation on view ${view} with visibility ${view.visibility}")
 
-        showAnimationIsRunning = true
+        val timeoutCallback = Runnable {
+            Log.w(TAG, "Show animation timeout !")
+            showAnimationIsRunning = false
+            showOverlayMenuAnimation.cancel()
+            showOverlayViewAnimation.cancel()
+
+            view.alpha = 1f
+            if (overlayView is ViewGroup && overlayView.childCount == 1) overlayView.children.first().alpha = 1f
+
+            onAnimationEnded()
+        }
+        view.postDelayed(timeoutCallback, 1_000)
+
         showOverlayMenuAnimation.setListener(
             end = {
                 Log.d(TAG, "Show animation ended")
+                view.removeCallbacks(timeoutCallback)
                 showAnimationIsRunning = false
                 onAnimationEnded()
             }
@@ -79,22 +93,41 @@ internal class OverlayMenuAnimations : Dumpable {
             hideAnimationIsRunning = false
         }
 
+        // A previous hide timeout may have left the views fully transparent, and AlphaAnimation is relative to it
+        view.alpha = 1f
         view.measure(MeasureSpec.EXACTLY, MeasureSpec.EXACTLY)
         view.startAnimation(showOverlayMenuAnimation)
         if (overlayView is ViewGroup && overlayView.childCount == 1) {
-            overlayView.children.first().startAnimation(showOverlayViewAnimation)
+            overlayView.children.first().apply {
+                alpha = 1f
+                startAnimation(showOverlayViewAnimation)
+            }
         }
     }
 
     fun startHideAnimation(view: View, overlayView: View? = null, onAnimationEnded: () -> Unit) {
         if (hideAnimationIsRunning) return
+        hideAnimationIsRunning = true
 
         Log.d(TAG, "Start hide animation")
 
-        hideAnimationIsRunning = true
+        val timeoutCallback = Runnable {
+            Log.w(TAG, "Hide animation timeout !")
+            hideAnimationIsRunning = false
+            hideOverlayMenuAnimation.cancel()
+            hideOverlayViewAnimation.cancel()
+
+            view.alpha = 0f
+            if (overlayView is ViewGroup && overlayView.childCount == 1) overlayView.children.first().alpha = 0f
+
+            onAnimationEnded()
+        }
+
+        view.postDelayed(timeoutCallback, 1_000)
         hideOverlayMenuAnimation.setListener(
             end = {
                 Log.d(TAG, "Hide animation ended")
+                view.removeCallbacks(timeoutCallback)
                 hideAnimationIsRunning = false
                 onAnimationEnded()
             }

@@ -17,6 +17,7 @@
 
 plugins {
     alias(libs.plugins.buzbuz.androidLibrary)
+    alias(libs.plugins.buzbuz.androidUnitTest)
     alias(libs.plugins.buzbuz.flavour)
     alias(libs.plugins.androidxNavigationSafeArgs)
     alias(libs.plugins.buzbuz.hilt)
@@ -36,16 +37,22 @@ dependencies {
     implementation(libs.androidx.navigation.fragment.ktx)
     implementation(libs.androidx.navigation.ui.ktx)
     implementation(libs.androidx.recyclerView)
+    implementation(libs.androidx.viewpager2)
     implementation(libs.androidx.room.ktx)
 
     implementation(libs.google.material)
 
+    implementation(project(":core:common:accessibility"))
+    implementation(project(":core:common:navigation"))
     implementation(project(":core:common:base"))
     implementation(project(":core:common:bitmaps"))
     implementation(project(":core:common:display"))
     implementation(project(":core:common:overlays"))
+    implementation(project(":core:common:permissions"))
+    implementation(project(":core:common:settings"))
     implementation(project(":core:common:ui"))
     implementation(project(":core:smart:database"))
     implementation(project(":core:smart:domain"))
     implementation(project(":core:smart:processing"))
+    implementation(project(":core:common:tutorial"))
 }

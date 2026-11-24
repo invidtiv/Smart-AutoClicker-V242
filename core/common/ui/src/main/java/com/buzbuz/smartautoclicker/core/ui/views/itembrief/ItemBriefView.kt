@@ -29,14 +29,18 @@ import com.buzbuz.smartautoclicker.core.display.config.DisplayConfigManager
 import com.buzbuz.smartautoclicker.core.display.di.DisplayEntryPoint
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ClickBriefRenderer
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ClickDescription
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ColorConditionBriefRenderer
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ColorConditionDescription
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.DefaultBriefRenderer
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.DefaultDescription
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.GestureBriefRenderer
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.GestureDescription
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ImageConditionBriefRenderer
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.ImageConditionDescription
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.PauseBriefRenderer
 import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.PauseDescription
-import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.SwipeBriefRenderer
-import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.SwipeDescription
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.TextConditionBriefRenderer
+import com.buzbuz.smartautoclicker.core.ui.views.itembrief.renderers.TextConditionDescription
 import dagger.hilt.EntryPoints
 
 
@@ -77,10 +81,16 @@ class ItemBriefView @JvmOverloads constructor(
         if (!keepRenderer) {
             renderer = when (description) {
                 is ClickDescription -> ClickBriefRenderer(this, style.clickStyle)
-                is SwipeDescription -> SwipeBriefRenderer(this, style.swipeStyle)
+                is GestureDescription -> GestureBriefRenderer(this, style.gestureStyle)
                 is PauseDescription -> PauseBriefRenderer(this, style.pauseStyle)
                 is ImageConditionDescription -> ImageConditionBriefRenderer(
                     this, style.imageConditionStyle, displayConfigManager,
+                )
+                is ColorConditionDescription -> ColorConditionBriefRenderer(
+                    this, style.colorConditionStyle,
+                )
+                is TextConditionDescription -> TextConditionBriefRenderer(
+                    this, style.textConditionStyle,
                 )
                 is DefaultDescription -> DefaultBriefRenderer(this, style.defaultStyle)
                 else -> null

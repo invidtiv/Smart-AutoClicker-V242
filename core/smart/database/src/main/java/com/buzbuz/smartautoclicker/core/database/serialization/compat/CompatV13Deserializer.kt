@@ -41,7 +41,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 /** Deserializer for all Json object version below 13. */
-internal open class CompatV13Deserializer : CompatDeserializer() {
+internal open class CompatV13Deserializer : CompatV20Deserializer() {
 
     private companion object {
         /** Operators lower bound on compat deserialization. */
@@ -71,14 +71,14 @@ internal open class CompatV13Deserializer : CompatDeserializer() {
 
     private var currentTemporaryId: Long = -1
 
-    override fun deserializeCompleteScenario(jsonCompleteScenario: JsonObject): CompleteScenario {
+    override fun deserialize(jsonCompleteScenario: JsonObject): CompleteScenario {
         legacyEndConditions.clear()
         legacyEndConditionOperator = 0
         toggleEventAggregation.clear()
         newEventToggles.clear()
         currentTemporaryId = -1
 
-        return super.deserializeCompleteScenario(jsonCompleteScenario)
+        return super.deserialize(jsonCompleteScenario)
             .migrateToEventToggle()
             .migrateLegacyEndConditions(jsonCompleteScenario)
     }
@@ -158,11 +158,13 @@ internal open class CompatV13Deserializer : CompatDeserializer() {
                                 action = aggregatorCompleteAction.action,
                                 intentExtras = emptyList(),
                                 eventsToggle = toggleEvents,
+                                gestureFingers = emptyList(),
                             )
                         } else completeActionEntity
                     }
                 )
-            }
+            },
+            counters = emptyList(),
         )
 
     private fun CompleteScenario.migrateLegacyEndConditions(jsonCompleteScenario: JsonObject): CompleteScenario {
@@ -208,7 +210,7 @@ internal open class CompatV13Deserializer : CompatDeserializer() {
                     type = ConditionType.ON_COUNTER_REACHED,
                     counterName = endConditionCounterName,
                     counterComparisonOperation = CounterComparisonOperation.GREATER_OR_EQUALS,
-                    counterValue = legacyEndCondition.executions,
+                    counterValue = legacyEndCondition.executions.toDouble(),
                     priority = 0,
                 )
             )
@@ -222,7 +224,7 @@ internal open class CompatV13Deserializer : CompatDeserializer() {
                 type = ActionType.CHANGE_COUNTER,
                 counterName = endConditionCounterName,
                 counterOperation = ChangeCounterOperationType.ADD,
-                counterOperationValue = 1,
+                counterOperationValue = 1.0,
             )
         }
 
@@ -231,7 +233,7 @@ internal open class CompatV13Deserializer : CompatDeserializer() {
             add(CompleteEventEntity(
                 event = stopTriggerEvent,
                 conditions = stopTriggerEventConditions,
-                actions = listOf(CompleteActionEntity(stopScenarioAction, emptyList(), emptyList())),
+                actions = listOf(CompleteActionEntity(stopScenarioAction, emptyList(), emptyList(), emptyList())),
             ))
 
             addAll(
@@ -241,7 +243,7 @@ internal open class CompatV13Deserializer : CompatDeserializer() {
                             event = completeEvent.event,
                             conditions = completeEvent.conditions,
                             actions = completeEvent.actions.toMutableList().apply {
-                                add(CompleteActionEntity(execCountAction, emptyList(), emptyList()))
+                                add(CompleteActionEntity(execCountAction, emptyList(), emptyList(), emptyList()))
                             }
                         )
                     } ?: completeEvent
@@ -252,6 +254,7 @@ internal open class CompatV13Deserializer : CompatDeserializer() {
         return CompleteScenario(
             scenario = scenario,
             events = newEventList,
+            counters = emptyList(),
         )
     }
 

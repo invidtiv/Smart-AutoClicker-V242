@@ -67,6 +67,7 @@ data class ConditionEntity(
     @ColumnInfo(name = "name") val name: String,
     @ColumnInfo(name = "type") val type: ConditionType,
     @ColumnInfo(name = "priority", defaultValue = "0") val priority: Int,
+    @ColumnInfo(name = "shouldBeDetected") val shouldBeDetected: Boolean? = null,
 
     // ConditionType.ON_IMAGE_DETECTED
     @ColumnInfo(name = "path") var path: String? = null,
@@ -76,7 +77,6 @@ data class ConditionEntity(
     @ColumnInfo(name = "area_bottom") val areaBottom: Int? = null,
     @ColumnInfo(name = "threshold") val threshold: Int? = null,
     @ColumnInfo(name = "detection_type") val detectionType: Int? = null,
-    @ColumnInfo(name = "shouldBeDetected") val shouldBeDetected: Boolean? = null,
     @ColumnInfo(name = "detection_area_left") val detectionAreaLeft: Int? = null,
     @ColumnInfo(name = "detection_area_top") val detectionAreaTop: Int? = null,
     @ColumnInfo(name = "detection_area_right") val detectionAreaRight: Int? = null,
@@ -89,10 +89,24 @@ data class ConditionEntity(
     @ColumnInfo(name = "counter_name") val counterName: String? = null,
     @ColumnInfo(name = "counter_comparison_operation") val counterComparisonOperation: CounterComparisonOperation? = null,
     @ColumnInfo(name = "counter_operation_value_type") val counterOperationValueType: CounterOperationValueType? = null,
-    @ColumnInfo(name = "counter_value") val counterValue: Int? = null,
+    @ColumnInfo(name = "counter_value") val counterValue: Double? = null,
     @ColumnInfo(name = "counter_value_counter_name") val counterOperationCounterName: String? = null,
 
     // ConditionType.ON_TIMER_REACHED
     @ColumnInfo(name = "timer_value_ms") val timerValueMs: Long? = null,
     @ColumnInfo(name = "timer_restart_when_reached") val restartWhenReached: Boolean? = null,
+
+    // ConditionType.ON_COLOR_DETECTED
+    @ColumnInfo(name = "color_rgba") val colorRgba: Int? = null,
+
+    // ConditionType.ON_NUMBER_DETECTED
+    @ColumnInfo(name = "number_counter_comparison_operation") val numberCounterComparisonOperation: CounterComparisonOperation? = null,
+    @ColumnInfo(name = "number_counter_operation_value_type") val numberCounterOperationValueType: CounterOperationValueType? = null,
+    @ColumnInfo(name = "number_counter_value") val numberCounterValue: Double? = null,
+    @ColumnInfo(name = "number_counter_value_counter_name") val numberCounterOperationCounterName: String? = null,
+    @ColumnInfo(name = "number_format_type") val numberFormatType: NumberFormatType? = null,
+
+    // ConditionType.ON_TEXT_DETECTED
+    @ColumnInfo(name = "text_to_detect") val textToDetect: String? = null,
+    @ColumnInfo(name = "text_alphabet") val textAlphabet: String? = null,
 ) : EntityWithId

@@ -20,10 +20,14 @@ import android.content.Context
 import androidx.room.Room
 
 import com.buzbuz.smartautoclicker.core.database.ClickDatabase
-import com.buzbuz.smartautoclicker.core.database.TutorialDatabase
 import com.buzbuz.smartautoclicker.core.database.migrations.Migration10to11
 import com.buzbuz.smartautoclicker.core.database.migrations.Migration12to13
+import com.buzbuz.smartautoclicker.core.database.migrations.Migration19to20
+import com.buzbuz.smartautoclicker.core.database.migrations.Migration21to22
 import com.buzbuz.smartautoclicker.core.database.migrations.Migration1to2
+import com.buzbuz.smartautoclicker.core.database.migrations.Migration23to24
+import com.buzbuz.smartautoclicker.core.database.migrations.Migration25to26
+import com.buzbuz.smartautoclicker.core.database.migrations.Migration24to25
 import com.buzbuz.smartautoclicker.core.database.migrations.Migration2to3
 import com.buzbuz.smartautoclicker.core.database.migrations.Migration3to4
 import com.buzbuz.smartautoclicker.core.database.migrations.Migration4to5
@@ -60,19 +64,11 @@ internal object SmartDatabaseModule {
             Migration9to10,
             Migration10to11,
             Migration12to13,
+            Migration19to20,
+            Migration21to22,
+            Migration23to24,
+            Migration24to25,
+            Migration25to26,
         ).build()
 
-    @Provides
-    @Singleton
-    fun providesTutorialDatabase(
-        @ApplicationContext context: Context,
-    ): TutorialDatabase =
-        Room.databaseBuilder(
-            context.applicationContext,
-            TutorialDatabase::class.java,
-            "tutorial_database",
-        ).addMigrations(
-            Migration10to11,
-            Migration12to13,
-        ).build()
 }

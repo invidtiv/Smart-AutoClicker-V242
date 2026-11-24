@@ -19,12 +19,13 @@ package com.buzbuz.smartautoclicker.core.processing.data.scaling
 import android.graphics.Point
 import android.graphics.Rect
 import android.util.Log
+import com.buzbuz.smartautoclicker.core.base.extensions.ensureMinSize
 import com.buzbuz.smartautoclicker.core.display.config.DisplayConfigManager
 import com.buzbuz.smartautoclicker.core.domain.model.EXACT
 import com.buzbuz.smartautoclicker.core.domain.model.IN_AREA
 import com.buzbuz.smartautoclicker.core.domain.model.WHOLE_SCREEN
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import javax.inject.Inject
 import kotlin.math.max
 
@@ -32,13 +33,13 @@ class ScalingManager @Inject constructor(
     private val displayConfigManager: DisplayConfigManager,
 ) {
 
-    private val conditionScalingInfo: MutableMap<Long, ImageConditionScalingInfo> = mutableMapOf()
+    private val conditionScalingInfo: MutableMap<Long, ScreenConditionScalingInfo> = mutableMapOf()
 
     private var detectionQuality: Double = QUALITY_MAX
     private var scalingRatio: Double = 1.0
 
 
-    internal fun startScaling(quality: Double, screenEvents: List<ImageEvent>): Point {
+    internal fun startScaling(quality: Double, screenEvents: List<ScreenEvent>): Point {
         detectionQuality = quality
 
         val scaledScreenSize = refreshScalingMetrics()
@@ -49,7 +50,7 @@ class ScalingManager @Inject constructor(
 
     internal fun refreshScaling(): Point {
         val scaledScreenSize = refreshScalingMetrics()
-        refreshScalingData(scaledScreenSize, conditionScalingInfo.values.map { it.imageCondition })
+        refreshScalingData(scaledScreenSize, conditionScalingInfo.values.map { it.screenCondition })
 
         return scaledScreenSize
     }
@@ -61,7 +62,7 @@ class ScalingManager @Inject constructor(
         refreshScalingData(scaledScreenSize, emptyList())
     }
 
-    internal fun getImageConditionScalingInfo(imageCondition: ImageCondition): ImageConditionScalingInfo? =
+    internal fun getScreenConditionScalingInfo(imageCondition: ScreenCondition): ScreenConditionScalingInfo? =
         conditionScalingInfo[imageCondition.id.databaseId]
 
     internal fun scaleUpDetectionResult(result: Point): Point =
@@ -84,35 +85,66 @@ class ScalingManager @Inject constructor(
         return scaledScreenSize
     }
 
-    private fun refreshScalingData(scaledScreenSize: Point, imageConditions: List<ImageCondition>) {
+    private fun refreshScalingData(scaledScreenSize: Point, screenConditions: List<ScreenCondition>) {
         conditionScalingInfo.clear()
 
-        imageConditions.forEach { imageCondition ->
-            val scaledImageArea = imageCondition.area.scaleDown()
-            conditionScalingInfo[imageCondition.id.databaseId] =
-                ImageConditionScalingInfo(
-                    imageCondition = imageCondition,
-                    imageArea = scaledImageArea,
-                    detectionArea = imageCondition.getDetectionArea(
-                        scaledImageArea = scaledImageArea,
-                        bounds = scaledScreenSize.toArea(),
-                    ),
-                )
+        screenConditions.forEach { screenCondition ->
+            conditionScalingInfo[screenCondition.id.databaseId] = when (screenCondition) {
+                is ScreenCondition.Color -> screenCondition.toColorScalingInfo(scaledScreenSize)
+                is ScreenCondition.Image -> screenCondition.toImageScalingInfo(scaledScreenSize)
+                is ScreenCondition.Number -> screenCondition.toNumberScalingInfo(scaledScreenSize)
+                is ScreenCondition.Text -> screenCondition.toTextScalingInfo(scaledScreenSize)
+            }
         }
 
-        Log.i(TAG, "Scaling data refresh for ${imageConditions.size} conditions")
+        Log.i(TAG, "Scaling data refresh for ${screenConditions.size} conditions")
     }
 
-    private fun ImageCondition.getDetectionArea(scaledImageArea: Rect, bounds: Rect): Rect =
-        when (detectionType) {
-            EXACT -> scaledImageArea.grow(bounds)
-            WHOLE_SCREEN -> bounds
-            IN_AREA -> detectionArea?.scaleDown()?.grow(bounds)
-                ?: throw IllegalArgumentException("Invalid IN_AREA condition, no area defined")
-            else -> throw IllegalArgumentException("Unexpected detection type")
-        }
+    private fun ScreenCondition.Image.toImageScalingInfo(scaledScreenSize: Point): ScreenConditionScalingInfo.Image {
+        val scaledImageArea = area.scaleDown()
+        val bounds = scaledScreenSize.toArea()
 
-    private fun List<ImageEvent>.toConditionsList(): List<ImageCondition> =
+        return ScreenConditionScalingInfo.Image(
+            screenCondition = this,
+            imageArea = scaledImageArea,
+            detectionArea = when (detectionType) {
+                EXACT -> scaledImageArea.grow(bounds)
+                WHOLE_SCREEN -> bounds
+                IN_AREA -> detectionArea?.scaleDown()?.grow(bounds)
+                    ?: throw IllegalArgumentException("Invalid IN_AREA condition, no area defined")
+                else -> throw IllegalArgumentException("Unexpected detection type")
+            },
+        )
+    }
+
+    private fun ScreenCondition.Color.toColorScalingInfo(scaledScreenSize: Point): ScreenConditionScalingInfo.Color =
+        ScreenConditionScalingInfo.Color(
+            screenCondition = this,
+            detectionArea = detectionArea
+                .scaleDown()
+                .coerceIn(bounds = scaledScreenSize.toArea())
+                .ensureMinSize()
+        )
+
+    private fun ScreenCondition.Text.toTextScalingInfo(scaledScreenSize: Point): ScreenConditionScalingInfo.Text =
+        ScreenConditionScalingInfo.Text(
+            screenCondition = this,
+            detectionArea = detectionArea
+                .scaleDown()
+                .coerceIn(bounds = scaledScreenSize.toArea())
+                .ensureMinSize()
+        )
+
+    private fun ScreenCondition.Number.toNumberScalingInfo(scaledScreenSize: Point): ScreenConditionScalingInfo.Number =
+        ScreenConditionScalingInfo.Number(
+            screenCondition = this,
+            detectionArea = detectionArea
+                .scaleDown()
+                .coerceIn(bounds = scaledScreenSize.toArea())
+                .ensureMinSize()
+        )
+
+    private fun List<ScreenEvent>.toConditionsList(): List<ScreenCondition> =
         fold(listOf()) { acc, event -> acc + event.conditions }
 
     private fun Point.scaleDown(): Point = scale(scalingRatio)

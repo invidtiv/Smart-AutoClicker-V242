@@ -19,6 +19,7 @@ package com.buzbuz.smartautoclicker.scenarios.list.adapter
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 
 import androidx.core.content.ContextCompat
@@ -27,14 +28,19 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 
 import com.buzbuz.smartautoclicker.R
+import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
+import com.buzbuz.smartautoclicker.core.ui.utils.setColorIndicatorDrawable
 import com.buzbuz.smartautoclicker.databinding.ItemEventCardBinding
-import com.buzbuz.smartautoclicker.core.domain.model.condition.ImageCondition
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.toEffectDescription
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.toNaturalDisplayString
 import com.buzbuz.smartautoclicker.scenarios.list.model.ScenarioListUiState.Item.ScenarioItem.Valid.Smart.EventItem
 
 import kotlinx.coroutines.Job
 
+import java.util.Locale
+
 class ScenarioEventsAdapter(
-    private val bitmapProvider: (ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
+    private val bitmapProvider: (ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
 ) : ListAdapter<EventItem, EventCardViewHolder>(EventDiffUtilCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): EventCardViewHolder =
@@ -63,7 +69,7 @@ object EventDiffUtilCallback: DiffUtil.ItemCallback<EventItem>() {
 
 class EventCardViewHolder(
     private val viewBinding: ItemEventCardBinding,
-    private val bitmapProvider: (ImageCondition, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
+    private val bitmapProvider: (ScreenCondition.Image, onBitmapLoaded: (Bitmap?) -> Unit) -> Job?,
 ) : RecyclerView.ViewHolder(viewBinding.root) {
 
     /** The job for the condition bitmap loading. */
@@ -72,19 +78,46 @@ class EventCardViewHolder(
     fun onBind(item: EventItem) {
         viewBinding.apply {
             eventName.text = item.eventName
-            eventActionsCount.text = item.actionsCount.toString()
-            eventConditionsCount.text = item.conditionsCount.toString()
+            eventActionsCount.text = String.format(Locale.getDefault(), "%d", item.actionsCount)
+            eventConditionsCount.text = String.format(Locale.getDefault(), "%d", item.conditionsCount)
 
-            if (item.firstCondition == null) {
+            val condition = item.firstCondition
+            if (condition == null) {
                 setErrorBitmap()
                 return
             }
 
-            bitmapJob = bitmapProvider(item.firstCondition) { bitmap ->
-                if (bitmap != null) {
-                    conditionImage.setImageBitmap(bitmap)
-                } else {
-                   setErrorBitmap()
+            when (condition) {
+                is ScreenCondition.Color -> {
+                    conditionImage.visibility = View.VISIBLE
+                    conditionText.visibility = View.GONE
+                    conditionImage.setColorIndicatorDrawable(condition.color)
+                }
+                is ScreenCondition.Image -> {
+                    conditionImage.visibility = View.VISIBLE
+                    conditionText.visibility = View.GONE
+                    bitmapJob = bitmapProvider(condition) { bitmap ->
+                        if (bitmap != null) {
+                            conditionImage.setImageBitmap(bitmap)
+                        } else {
+                            setErrorBitmap()
+                        }
+                    }
+                }
+
+                is ScreenCondition.Number -> {
+                    conditionImage.visibility = View.GONE
+                    conditionText.visibility = View.VISIBLE
+
+                    conditionText.text = condition.comparisonOperation
+                        .toEffectDescription(root.context, operand = condition.counterValue.toNaturalDisplayString())
+                }
+
+                is ScreenCondition.Text -> {
+                    conditionImage.visibility = View.GONE
+                    conditionText.visibility = View.VISIBLE
+
+                    conditionText.text = condition.text
                 }
             }
         }

@@ -35,6 +35,7 @@ add_library( # Sets the name of the library.
 
         # Provides a relative path to your source file(s).
         main/cpp/smartautoclicker.cpp
+        main/cpp/detector/detection_result.hpp
         main/cpp/detector/detector.cpp
         main/cpp/detector/detector.hpp
         main/cpp/detector/images/condition_image.cpp
@@ -43,14 +44,31 @@ add_library( # Sets the name of the library.
         main/cpp/detector/images/detection_image.hpp
         main/cpp/detector/images/screen_image.cpp
         main/cpp/detector/images/screen_image.hpp
-        main/cpp/detector/matching/template_matcher.cpp
-        main/cpp/detector/matching/template_matcher.hpp
-        main/cpp/detector/matching/template_matching_result.cpp
-        main/cpp/detector/matching/template_matching_result.hpp
+        main/cpp/detector/matching/color/color_matcher.cpp
+        main/cpp/detector/matching/color/color_matcher.hpp
+        main/cpp/detector/matching/color/color_matching_result.cpp
+        main/cpp/detector/matching/color/color_matching_result.hpp
+        main/cpp/detector/matching/template/template_matcher.cpp
+        main/cpp/detector/matching/template/template_matcher.hpp
+        main/cpp/detector/matching/template/template_matching_result.cpp
+        main/cpp/detector/matching/template/template_matching_result.hpp
+        main/cpp/detector/matching/text/detection/text_detector.cpp
+        main/cpp/detector/matching/text/detection/text_detector.hpp
+        main/cpp/detector/matching/text/detection/text_detector_result.hpp
+        main/cpp/detector/matching/text/recognition/alphabet_recognizer.cpp
+        main/cpp/detector/matching/text/recognition/alphabet_recognizer.hpp
+        main/cpp/detector/matching/text/recognition/text_recognizer.cpp
+        main/cpp/detector/matching/text/recognition/text_recognizer.hpp
+        main/cpp/detector/matching/text/recognition/text_recognizer_result.hpp
+        main/cpp/detector/matching/text/text_matcher.cpp
+        main/cpp/detector/matching/text/text_matcher.hpp
+        main/cpp/detector/matching/text/text_matcher_debugger.hpp
+        main/cpp/detector/matching/text/text_matching_result.cpp
+        main/cpp/detector/matching/text/text_matching_result.hpp
         main/cpp/jni/jni.hpp
         main/cpp/jni/jni_bitmap.cpp
-        main/cpp/jni/jni_detector.cpp
         main/cpp/jni/jni_detection_result.cpp
+        main/cpp/jni/jni_detector.cpp
         main/cpp/logs/log.cpp
         main/cpp/logs/log.h
         main/cpp/utils/correction.hpp
@@ -68,33 +86,23 @@ find_library( # Sets the name of the path variable.
         # you want CMake to locate.
         log )
 
-# In debug, we want to use the prebuilts of OpenCV in order to speed up the dev process/CI
+find_library( # Sets the name of the path variable.
+        android-lib
+
+        # Specifies the name of the NDK library that
+        # you want CMake to locate.
+        android )
+
+# Third-party libraries are always optimized, even in debug, to keep detection performances usable while debugging.
+# Targets created before this call (smartautoclicker) are not affected.
 IF(CMAKE_BUILD_TYPE MATCHES Debug)
+    add_compile_options(-O2 -DNDEBUG)
+ENDIF()
 
-    set(PREBUILT_OPENCV_PATH "${CMAKE_CURRENT_SOURCE_DIR}/debug/opencv")
-
-    add_library( opencv_core SHARED IMPORTED )
-    set_target_properties(
-            opencv_core
-            PROPERTIES IMPORTED_LOCATION
-            "${PREBUILT_OPENCV_PATH}/libs/${ANDROID_ABI}/libopencv_core.so" )
-
-    add_library( opencv_imgproc SHARED IMPORTED )
-    set_target_properties(
-            opencv_imgproc
-            PROPERTIES IMPORTED_LOCATION
-            "${PREBUILT_OPENCV_PATH}/libs/${ANDROID_ABI}/libopencv_imgproc.so" )
-
-    target_include_directories(
-            smartautoclicker
-            PUBLIC
-            ${PREBUILT_OPENCV_PATH}/include )
-ELSEIF(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/release/opencv")
-
+IF(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/release/opencv")
     set(SOURCE_OPENCV_PATH "${CMAKE_CURRENT_SOURCE_DIR}/release/opencv")
 
-    # Adds the CMakeLists.txt file located in the specified directory
-    # as a build dependency.
+    # Adds the CMakeLists.txt file located in the specified directory as a build dependency.
     add_subdirectory(${SOURCE_OPENCV_PATH})
 
     # For a reason I'm missing, we have to set the correct output for opencv_core
@@ -102,13 +110,27 @@ ELSEIF(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/release/opencv")
 
     target_include_directories(smartautoclicker PUBLIC
             ${SOURCE_OPENCV_PATH}/modules/core/include
-            ${SOURCE_OPENCV_PATH}/modules/imgproc/include )
+            ${SOURCE_OPENCV_PATH}/modules/imgproc/include)
 
     # Required to get opencv2/open_modules.hpp generated at build time
     include_directories (${CMAKE_BINARY_DIR})
 ENDIF()
 
-# Specifies libraries CMake should link to your target library. You
-# can link multiple libraries, such as libraries you define in this
-# build script, prebuilt third-party libraries, or system libraries.
-target_link_libraries(smartautoclicker opencv_core opencv_imgproc -ljnigraphics ${log-lib} )
+IF(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/release/ncnn")
+    set(SOURCE_NCNN_PATH "${CMAKE_CURRENT_SOURCE_DIR}/release/ncnn")
+
+    # Adds the CMakeLists.txt file located in the specified directory as a build dependency.
+    add_subdirectory(${SOURCE_NCNN_PATH})
+
+    target_include_directories(smartautoclicker PUBLIC
+            ${SOURCE_NCNN_PATH}/src
+            ${CMAKE_CURRENT_BINARY_DIR}/release/ncnn/src )
+ENDIF()
+
+target_link_libraries(smartautoclicker opencv_core opencv_imgproc ncnn -ljnigraphics ${android-lib} ${log-lib} )
+
+# Only built when imgcodecs is added to OpenCV BUILD_LIST, required by VISUAL_DEBUG in text_matcher_debugger.hpp
+IF(TARGET opencv_imgcodecs)
+    target_include_directories(smartautoclicker PUBLIC ${SOURCE_OPENCV_PATH}/modules/imgcodecs/include)
+    target_link_libraries(smartautoclicker opencv_imgcodecs)
+ENDIF()

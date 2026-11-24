@@ -16,9 +16,7 @@
  */
 package com.buzbuz.smartautoclicker.core.smart.debugging.engine.recorder
 
-import com.buzbuz.smartautoclicker.core.domain.ext.getAllCounterNames
-import com.buzbuz.smartautoclicker.core.domain.model.event.ImageEvent
-import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.model.report.DebugReportActionResult
 import javax.inject.Inject
 
@@ -31,16 +29,16 @@ internal class CounterValuesRecorder @Inject constructor() {
     val eventCounterChanges: List<DebugReportActionResult.CounterChange> = _eventCounterChanges
 
 
-    fun onSessionStarted(imageEvents: List<ImageEvent>, triggerEvents: List<TriggerEvent>) {
+    fun onSessionStarted(counters: List<Counter>) {
         reset()
-        _counterNames.addAll((imageEvents + triggerEvents).getAllCounterNames())
+        _counterNames.addAll(counters.map { counter -> counter.counterName })
     }
 
     fun onEventProcessingStarted() {
         _eventCounterChanges.clear()
     }
 
-    fun onCounterValueChanged(counterName: String, previousValue: Int, newValue: Int) {
+    fun onCounterValueChanged(counterName: String, previousValue: Double, newValue: Double) {
         _eventCounterChanges.add(
             DebugReportActionResult.CounterChange(
                 counterName = counterName,
