@@ -36,6 +36,8 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.position.CoordinatesValue
 import com.buzbuz.smartautoclicker.core.domain.model.action.position.Position
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
+import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
+import com.buzbuz.smartautoclicker.core.domain.model.action.toggleevent.EventToggle
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.counter.CounterOperationValue
 import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
@@ -133,6 +135,13 @@ class ActionExecutorTests {
         MockitoAnnotations.openMocks(this)
         Dispatchers.setMain(StandardTestDispatcher())
 
+        // The mocked batch must run its block, or no action would be executed
+        mockProcessingState.stub {
+            onBlocking { batchEventChangesSuspending<Any?>(any()) } doSuspendableAnswer {
+                it.getArgument<suspend () -> Any?>(0).invoke()
+            }
+        }
+
         actionExecutor = ActionExecutor(mockAndroidExecutor, mockProcessingState, randomize = false)
     }
 
@@ -146,6 +155,30 @@ class ActionExecutorTests {
         val event = getNewDefaultEvent()
         actionExecutor.executeActions(event, ConditionsResults())
         verify(mockAndroidExecutor, never()).dispatchBuiltGesture(anyNotNull())
+    }
+
+    @Test
+    fun twoToggleEventActionsRunInASingleBatch() = runTest {
+        val selfId = TEST_EVENT_ID.databaseId
+        val nextId = 43L
+        fun toggle(id: Long, targetId: Long, type: ToggleEvent.ToggleType) = ToggleEvent(
+            id = Identifier(databaseId = id),
+            eventId = TEST_EVENT_ID,
+            priority = 0,
+            eventToggles = listOf(
+                EventToggle(Identifier(databaseId = id + 100), Identifier(databaseId = id), Identifier(databaseId = targetId), type),
+            ),
+        )
+        val event = getNewDefaultEvent(actions = listOf(
+            toggle(1L, selfId, ToggleEvent.ToggleType.DISABLE),
+            toggle(2L, nextId, ToggleEvent.ToggleType.ENABLE),
+        ))
+
+        actionExecutor.executeActions(event, ConditionsResults())
+
+        verify(mockProcessingState, times(1)).batchEventChangesSuspending<Any?>(any())
+        verify(mockProcessingState).disableEvent(selfId)
+        verify(mockProcessingState).enableEvent(nextId)
     }
 
     @Test

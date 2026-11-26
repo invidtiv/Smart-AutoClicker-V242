@@ -44,6 +44,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
@@ -375,6 +376,75 @@ class ModuleCallStateTests {
         assertFalse(state.isEventEnabled(MODULE_ENTRY))
         assertTrue(state.isEventEnabled(MODULE_OTHER))
         state.assertHostPaused()
+    }
+
+    @Test
+    fun hand_over_across_two_toggle_actions_does_not_return_early() {
+        val state = newState()
+        state.setCounterValue(CALL, 1.0)
+
+        runBlocking {
+            state.batchEventChangesSuspending {
+                state.disableEvent(MODULE_ENTRY)
+                assertEquals("No return in the middle of the batch", 1.0, state.getCounterValue(CALL)!!, 0.0)
+                state.enableEvent(MODULE_OTHER)
+            }
+        }
+
+        assertEquals("Module is still called", 1.0, state.getCounterValue(CALL)!!, 0.0)
+        assertFalse(state.isEventEnabled(MODULE_ENTRY))
+        assertTrue(state.isEventEnabled(MODULE_OTHER))
+        state.assertHostPaused()
+
+        state.setCounterValue(CALL, 0.0)
+
+        state.assertModuleStopped()
+        state.assertHostRunning()
+    }
+
+    @Test
+    fun batch_runs_pending_check_when_block_throws() {
+        val state = newState()
+        state.setCounterValue(CALL, 1.0)
+
+        try {
+            runBlocking {
+                state.batchEventChangesSuspending {
+                    state.disableEvent(MODULE_ENTRY)
+                    throw IllegalStateException("Boom")
+                }
+            }
+            fail("The exception should propagate")
+        } catch (_: IllegalStateException) {
+            // Expected
+        }
+
+        assertEquals("Module should have returned", 0.0, state.getCounterValue(CALL)!!, 0.0)
+        state.assertModuleStopped()
+        state.assertHostRunning()
+    }
+
+    @Test
+    fun non_pausing_module_left_empty_returns_when_pausing_module_returns() {
+        val moduleBEvent = ProcessingData.newEvent(id = MODULE_B_ENTRY, enableOnStart = false, scenarioId = MODULE_B_ID)
+        val nonPausingB = moduleB().copy(pauseHost = false)
+        val state = newState(modules = listOf(module(), nonPausingB), extraScreenEvents = listOf(moduleBEvent))
+
+        state.setCounterValue(CALL_B, 1.0)
+        assertTrue(state.isEventEnabled(MODULE_B_ENTRY))
+
+        state.setCounterValue(CALL, 1.0)
+        state.assertHostPaused()
+        // Suspended with the host, so B is not stuck, and this edit only changes what comes back
+        state.disableEvent(MODULE_B_ENTRY)
+        assertEquals("B is not stuck during the pause", 1.0, state.getCounterValue(CALL_B)!!, 0.0)
+
+        state.setCounterValue(CALL, 0.0)
+
+        assertEquals("B has nothing enabled, it should return", 0.0, state.getCounterValue(CALL_B)!!, 0.0)
+        assertFalse(state.isEventEnabled(MODULE_B_ENTRY))
+        state.assertModuleStopped()
+        state.assertHostRunning()
     }
 
     @Test

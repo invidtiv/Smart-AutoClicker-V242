@@ -100,7 +100,8 @@ internal class ActionExecutor(
         event: Event,
         results: ConditionsResults? = null,
         onHoldDurationElapsed: suspend () -> Unit = {},
-    ) {
+    ) = processingState.batchEventChangesSuspending {
+        // A called module handing over from one event to another across several actions must not return in between
         event.actions.forEach { action ->
             if (isHeldDurationElapsed()) onHoldDurationElapsed()
 
@@ -268,13 +269,13 @@ internal class ActionExecutor(
     /**
      * Execute the provided toggle event.
      *
-     * A toggle all only affects the events of the script owning [event]. All changes of the action are applied as
-     * one, so a called module handing over from one of its events to another does not return in between.
+     * A toggle all only affects the events of the script owning [event]. The module auto-return check is deferred by
+     * [executeActions] until all the actions of the event are done.
      *
      * @param event the event executing the action.
      * @param toggleEvent the toggleEvent to be executed.
      */
-    private fun executeToggleEvent(event: Event, toggleEvent: ToggleEvent) = processingState.batchEventChanges {
+    private fun executeToggleEvent(event: Event, toggleEvent: ToggleEvent) {
         if (toggleEvent.toggleAll) {
             val scenarioId = event.scenarioId.databaseId
             when (toggleEvent.toggleAllType) {
@@ -284,7 +285,7 @@ internal class ActionExecutor(
                 null -> Unit
             }
 
-            return@batchEventChanges
+            return
         }
 
         toggleEvent.eventToggles.forEach { eventToggle ->

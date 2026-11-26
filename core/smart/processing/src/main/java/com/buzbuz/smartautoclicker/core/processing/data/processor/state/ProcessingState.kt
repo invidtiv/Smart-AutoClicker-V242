@@ -100,6 +100,20 @@ internal class ProcessingState(
         deferAutoReturn(changes)
     }
 
+    /**
+     * Same as [batchEventChanges], for a block that suspends. The deferred check runs when the outermost batch closes,
+     * also if the block throws or is cancelled.
+     */
+    suspend fun <T> batchEventChangesSuspending(block: suspend () -> T): T {
+        autoReturnDeferDepth++
+        try {
+            return block()
+        } finally {
+            autoReturnDeferDepth--
+            if (autoReturnDeferDepth == 0 && autoReturnPending) runAutoReturn()
+        }
+    }
+
     override fun setCounterValue(counterName: String, value: Double) {
         if (callableModules.isEmpty()) {
             countersState.setCounterValue(counterName, value)
@@ -163,6 +177,9 @@ internal class ProcessingState(
             pauseHolder = null
             eventsState.restoreSuspended()
         }
+
+        // Other calls may have been left with nothing enabled while this one held the pause
+        if (activeCalls.isNotEmpty()) autoReturnPending = true
     }
 
     /** A called module is stuck when none of its events is enabled, or will be once the host pause ends. */
