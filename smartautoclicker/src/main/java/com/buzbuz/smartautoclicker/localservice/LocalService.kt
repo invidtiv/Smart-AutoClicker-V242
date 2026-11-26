@@ -20,6 +20,7 @@ import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.util.Log
 import android.view.KeyEvent
 
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
@@ -53,6 +54,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+
+private const val TAG = "LocalService"
 
 class LocalService(
     private val context: Context,
@@ -188,13 +191,13 @@ class LocalService(
      * starts the detection (ignored by the engine if it is not in RECORDING state), for a Dumb scenario it starts the
      * actions execution. It is safe to call at any time: it is ignored if nothing is loaded or if already running.
      */
-    override fun startDetection() {
+    override fun startDetection(optionValues: Map<String, Double>) {
         if (!isStarted) return
         serviceScope.launch {
             // Loading is delayed in startSmartScenario/startDumbScenario; wait for it before playing.
             startJob?.join()
             if (!isStarted) return@launch
-            play()
+            play(optionValues)
         }
     }
 
@@ -210,6 +213,9 @@ class LocalService(
     override fun stopScenario() {
         if (!isStarted) return
         state = LocalServiceState(isStarted = false, isSmartLoaded = false)
+
+        paywallResultJob?.cancel()
+        paywallResultJob = null
 
         serviceScope.launch {
             startJob?.join()
@@ -233,13 +239,16 @@ class LocalService(
         return overlayManager.propagateKeyEvent(event)
     }
 
-    private fun play() {
+    private fun play(optionValues: Map<String, Double> = emptyMap()) {
         serviceScope.launch {
             if (state.isSmartLoaded && !smartProcessingRepository.isRunning()) {
-                if (shouldStartPaywall()) startPaywall()
-                else startSmartScenario()
+                if (shouldStartPaywall()) startPaywall(optionValues)
+                else startSmartScenario(optionValues)
             } else if (!state.isSmartLoaded && !dumbEngine.isRunning.value) {
+                if (optionValues.isNotEmpty()) Log.i(TAG, "Option values ignored: a Dumb scenario is loaded")
                 dumbEngine.startDumbScenario()
+            } else if (optionValues.isNotEmpty()) {
+                Log.i(TAG, "Option values ignored: the scenario is already running")
             }
         }
     }
@@ -257,25 +266,30 @@ class LocalService(
         revenueRepository.userBillingState.value == UserBillingState.AD_REQUESTED &&
                 !tutorialRepository.isTutorialStarted()
 
-    private fun startPaywall() {
+    private fun startPaywall(optionValues: Map<String, Double> = emptyMap()) {
+        // A listener from an earlier request must not start a run with its own option values later.
+        paywallResultJob?.cancel()
+        paywallResultJob = null
+
         context.getRevenueNavigator().startPaywallActivity(context)
 
-        paywallResultJob = revenueRepository.paywallFinished
+        paywallResultJob =revenueRepository.paywallFinished
             .take(1)
             .onEach {
-                if (revenueRepository.userBillingState.value != UserBillingState.AD_REQUESTED) startSmartScenario()
+                if (revenueRepository.userBillingState.value != UserBillingState.AD_REQUESTED) startSmartScenario(optionValues)
                 paywallResultJob = null
             }
             .launchIn(serviceScope)
     }
 
-    private fun startSmartScenario() {
+    private fun startSmartScenario(optionValues: Map<String, Double> = emptyMap()) {
         serviceScope.launch {
             smartProcessingRepository.startDetection(
                 context = context,
                 autoStopDuration = revenueRepository.consumeTrial(),
                 liveDebugging = debuggingRepository.isDebugViewEnabled(),
                 generateReport = debuggingRepository.isDebugReportEnabled(),
+                optionValues = optionValues,
             )
         }
     }

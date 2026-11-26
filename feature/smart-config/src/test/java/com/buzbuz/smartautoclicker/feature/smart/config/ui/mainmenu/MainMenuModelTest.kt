@@ -117,7 +117,7 @@ class MainMenuModelTest {
 
         coVerify(exactly = 0) { mockRevenueRepository.refreshUnsettledPurchases() }
         verify(exactly = 1) { mockRevenueNavigator.startPaywallActivity(mockContext) }
-        coVerify(exactly = 0) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null) }
+        coVerify(exactly = 0) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null, emptyMap()) }
     }
 
     @Test
@@ -126,7 +126,7 @@ class MainMenuModelTest {
         userBillingState.value = UserBillingState.PURCHASED
         paywallFinished.tryEmit(Unit)
 
-        coVerify(exactly = 1) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null) }
+        coVerify(exactly = 1) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null, emptyMap()) }
     }
 
     @Test
@@ -134,7 +134,7 @@ class MainMenuModelTest {
         viewModel.toggleDetection(mockContext)
         paywallFinished.tryEmit(Unit)
 
-        coVerify(exactly = 0) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null) }
+        coVerify(exactly = 0) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null, emptyMap()) }
     }
 
     @Test
@@ -144,7 +144,7 @@ class MainMenuModelTest {
         viewModel.toggleDetection(mockContext)
 
         verify(exactly = 0) { mockRevenueNavigator.startPaywallActivity(any()) }
-        coVerify(exactly = 1) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null) }
+        coVerify(exactly = 1) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null, emptyMap()) }
     }
 
     /** MockK can't stub [IRevenueRepository.consumeTrial] because it returns a value class. */

@@ -82,8 +82,15 @@ interface SmartProcessingRepository : Dumpable {
      * @param liveDebugging true if the session should generate live debugging events.
      * @param generateReport true if the session should generate a debugging report.
      * @param autoStopDuration the duration after which the detection will be stopped.
+     * @param optionValues start values by counter name, overriding the counters' start values for this run only.
      */
-    suspend fun startDetection(context: Context, liveDebugging: Boolean, generateReport: Boolean, autoStopDuration: Duration? = null)
+    suspend fun startDetection(
+        context: Context,
+        liveDebugging: Boolean,
+        generateReport: Boolean,
+        autoStopDuration: Duration? = null,
+        optionValues: Map<String, Double> = emptyMap(),
+    )
 
     /**
      * Stop the processing for the current [Scenario].

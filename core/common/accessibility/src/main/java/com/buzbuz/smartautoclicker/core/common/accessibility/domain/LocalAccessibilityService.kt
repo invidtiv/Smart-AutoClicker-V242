@@ -25,7 +25,7 @@ interface LocalAccessibilityService {
     fun startDumbScenario(dumbScenario: DumbScenario)
     fun startSmartScenario(resultCode: Int, data: Intent, scenario: Scenario)
     /** Start the detection/execution of the loaded scenario, as if the play button of the floating menu was pressed. */
-    fun startDetection()
+    fun startDetection(optionValues: Map<String, Double> = emptyMap())
     /** Stop the detection/execution of the loaded scenario, keeping the overlay loaded (pause button behaviour). */
     fun stopDetection()
     fun stopScenario()
