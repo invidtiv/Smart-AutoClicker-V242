@@ -83,6 +83,9 @@ class SmartAutoClickerService : AccessibilityService() {
          * ADB broadcast action starting the detection/execution of the currently loaded scenario (equivalent to
          * pressing the play button of the floating menu). Sent with:
          * adb shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO -p <package>
+         *
+         * Extras named `opt.<counterName>` set the starting value of that counter for this run only, e.g.:
+         * ... -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO --ef opt.ads 1 --ef opt.building 3 -p <package>
          */
         const val ACTION_PLAY_SCENARIO = "com.buzbuz.smartautoclicker.action.PLAY_SCENARIO"
         /**
@@ -116,7 +119,11 @@ class SmartAutoClickerService : AccessibilityService() {
         override fun onReceive(context: Context?, intent: Intent?) {
             Log.i(TAG, "ADB scenario control broadcast received: ${intent?.action}")
             when (intent?.action) {
-                ACTION_PLAY_SCENARIO -> localServiceConnection.getLocalService()?.startDetection()
+                ACTION_PLAY_SCENARIO -> {
+                    val optionValues = intent.readOptionValues()
+                    if (optionValues.isNotEmpty()) Log.i(TAG, "PLAY_SCENARIO option values: $optionValues")
+                    localServiceConnection.getLocalService()?.startDetection(optionValues)
+                }
                 ACTION_STOP_SCENARIO -> localServiceConnection.getLocalService()?.stopDetection()
             }
         }

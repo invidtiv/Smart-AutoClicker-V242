@@ -41,13 +41,19 @@ adb shell am start -a com.buzbuz.smartautoclicker.action.START_SCENARIO --es SCE
 
 ## Play and stop the loaded scenario (no screen tap)
 
-`START_SCENARIO` only loads the overlay; it leaves the floating menu on the play button without starting the scenario. To press play from ADB, send the `PLAY_SCENARIO` broadcast to the running service. These broadcasts take no extras and act on whichever scenario is currently loaded (Smart or Dumb).
+`START_SCENARIO` only loads the overlay; it leaves the floating menu on the play button without starting the scenario. To press play from ADB, send the `PLAY_SCENARIO` broadcast to the running service. These broadcasts act on whichever scenario is currently loaded (Smart or Dumb). `STOP_SCENARIO` takes no extras; `PLAY_SCENARIO` optionally takes counter start values (see below).
 
 Load, then play:
 
 ```bash
 adb shell am start -W -a com.buzbuz.smartautoclicker.action.START_SCENARIO -p com.buzbuz.smartautoclicker.debug --el SCENARIO_ID <ID>
 adb shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO -p com.buzbuz.smartautoclicker.debug
+```
+
+Play with counter start values: extras named `opt.<counterName>` set that counter's starting value for this run only. Accepted types are `--ef`, `--ei`, `--el`, `--ez` (true is 1, false is 0) and numeric `--es`. Unknown names and non-numeric values are ignored and logged; they have no effect if the scenario is already running or is a Dumb scenario.
+
+```bash
+adb shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO --ef opt.ads 1 --ef opt.building 3 -p com.buzbuz.smartautoclicker.debug
 ```
 
 Stop detection (the overlay stays loaded and can be replayed):
@@ -113,7 +119,7 @@ Broadcast completed: result=0, data="{"serviceRunning":true,"scenarioLoaded":tru
 7.  If required permissions are missing, the application guides the user through the normal permission flow.
 
 ### Broadcast Actions
-*   `com.buzbuz.smartautoclicker.action.PLAY_SCENARIO` / `STOP_SCENARIO`: handled by a receiver registered by `SmartAutoClickerService` while the accessibility service is bound; no extras.
+*   `com.buzbuz.smartautoclicker.action.PLAY_SCENARIO` / `STOP_SCENARIO`: handled by a receiver registered by `SmartAutoClickerService` while the accessibility service is bound; `PLAY_SCENARIO` takes optional `opt.<counterName>` start values, `STOP_SCENARIO` takes no extras.
 *   `com.buzbuz.smartautoclicker.action.LIST_SCENARIOS` / `GET_STATUS`: handled by the manifest-declared `ScenarioQueryReceiver`; ordered broadcast, JSON in the result data.
 *   `PAUSE_SCENARIO` is not available; use `STOP_SCENARIO` (stops the run, overlay stays).
 

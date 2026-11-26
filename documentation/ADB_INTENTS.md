@@ -53,7 +53,15 @@ adb -s <serial> shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SC
 adb -s <serial> shell am broadcast -a com.buzbuz.smartautoclicker.action.STOP_SCENARIO -p com.buzbuz.smartautoclicker.debug
 ```
 
-`PLAY_SCENARIO` and `STOP_SCENARIO` take no extras. They act on whichever scenario is currently loaded. `PLAY_SCENARIO` is ignored if no scenario is loaded, if the detection engine is not ready yet, or if the scenario is already running (it is safe to send repeatedly). `STOP_SCENARIO` stops the run but leaves the overlay loaded; it does not close the overlay. Use the overlay stop button or open the app's main activity (`am start -W -n <package>/com.buzbuz.smartautoclicker.scenarios.ScenarioActivity`) for a full teardown; `am force-stop` also works but unbinds the accessibility service.
+`STOP_SCENARIO` takes no extras. `PLAY_SCENARIO` optionally takes counter start values (see below). Both act on whichever scenario is currently loaded. `PLAY_SCENARIO` is ignored if no scenario is loaded, if the detection engine is not ready yet, or if the scenario is already running (it is safe to send repeatedly). `STOP_SCENARIO` stops the run but leaves the overlay loaded; it does not close the overlay. Use the overlay stop button or open the app's main activity (`am start -W -n <package>/com.buzbuz.smartautoclicker.scenarios.ScenarioActivity`) for a full teardown; `am force-stop` also works but unbinds the accessibility service.
+
+### `PLAY_SCENARIO` start values
+
+Extras named `opt.<counterName>` set the starting value of that counter for this run only; nothing is stored. Accepted types are `--ef`, `--ei`, `--el`, `--ez` (true is 1, false is 0) and numeric `--es`. Unknown counter names and non-numeric values are ignored and logged. They have no effect if the scenario is already running or is a Dumb scenario.
+
+```text
+adb -s <serial> shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO --ef opt.ads 1 --ef opt.building 3 -p com.buzbuz.smartautoclicker.debug
+```
 
 ## `START_SCENARIO`
 
