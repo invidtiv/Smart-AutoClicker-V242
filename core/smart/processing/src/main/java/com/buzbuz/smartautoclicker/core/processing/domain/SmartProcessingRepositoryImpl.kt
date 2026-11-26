@@ -32,12 +32,14 @@ import com.buzbuz.smartautoclicker.core.base.dumpWithTimeout
 import com.buzbuz.smartautoclicker.core.base.extensions.setCrashKey
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.domain.IRepository
+import com.buzbuz.smartautoclicker.core.domain.ScenarioExtensionsRepository
 import com.buzbuz.smartautoclicker.core.domain.model.action.Action
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.processing.data.DetectorEngine
 import com.buzbuz.smartautoclicker.core.processing.data.DetectorState
+import com.buzbuz.smartautoclicker.core.processing.data.assembly.AssemblyResult
 import com.buzbuz.smartautoclicker.core.processing.data.assembly.RunAssembler
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import com.buzbuz.smartautoclicker.core.processing.domain.model.toDetectionState
@@ -78,6 +80,7 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
     @Dispatcher(Main) mainDispatcher: CoroutineDispatcher,
     @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
     private val scenarioRepository: IRepository,
+    private val extensionsRepository: ScenarioExtensionsRepository,
     private val runAssembler: RunAssembler,
     private val detectorEngine: DetectorEngine,
 ): SmartProcessingRepository {
@@ -117,15 +120,17 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
 
     override val canStartDetection: Flow<Boolean> = scenarioId
         .filterNotNull()
-        .flatMapLatest { scenarioRepository.getEventsFlow(it.databaseId) }
-        .combine(detectionState) { events, state ->
+        .flatMapLatest { id ->
+            scenarioRepository.getEventsFlow(id.databaseId)
+                .combine(extensionsRepository.getIncludesFlow(id.databaseId)) { events, includes ->
+                    events.any { it.enabledOnStart } || includes.isNotEmpty()
+                }
+        }
+        .combine(detectionState) { hasStartable, state ->
             if (state == DetectionState.INACTIVE || state == DetectionState.ERROR_NO_NATIVE_LIB)
                 return@combine false
 
-            events.forEach {
-                event -> if (event.enabledOnStart) return@combine true
-            }
-            false
+            hasStartable
         }
 
 
@@ -164,9 +169,13 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
         generateReport: Boolean,
         autoStopDuration: Duration?,
         optionValues: Map<String, Double>,
-    ) {
-        val id = scenarioId.value?.databaseId ?: return
-        val run = runAssembler.assemble(id, optionValues) ?: return
+    ): StartResult {
+        val id = scenarioId.value?.databaseId ?: return StartResult.ScenarioNotFound
+        val run = when (val result = runAssembler.assemble(id, optionValues)) {
+            is AssemblyResult.Success -> result.run
+            AssemblyResult.ScenarioNotFound -> return StartResult.ScenarioNotFound
+            is AssemblyResult.MissingModules -> return StartResult.MissingModules(result.names)
+        }
 
         detectorEngine.startDetection(
             context = context,
@@ -185,6 +194,8 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
                 stopDetection()
             }
         }
+
+        return StartResult.Started
     }
 
     override fun stopDetection() {

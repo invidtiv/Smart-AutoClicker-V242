@@ -25,10 +25,12 @@ import com.buzbuz.smartautoclicker.core.common.revenue.domain.IRevenueRepository
 import com.buzbuz.smartautoclicker.core.common.revenue.domain.model.UserBillingState
 import com.buzbuz.smartautoclicker.core.common.tutorial.domain.TutorialRepository
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
+import com.buzbuz.smartautoclicker.core.processing.domain.StartResult
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
 
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -74,6 +76,7 @@ class MainMenuModelTest {
         every { scenarioId } returns MutableStateFlow(null)
         every { detectionState } returns flowOf(DetectionState.RECORDING)
         every { canStartDetection } returns flowOf(true)
+        coEvery { startDetection(any(), any(), any(), any(), any()) } returns StartResult.Started
     }
     private val mockEditionRepository: EditionRepository = mockk(relaxed = true) {
         every { isEditionSynchronized } returns flowOf(true)

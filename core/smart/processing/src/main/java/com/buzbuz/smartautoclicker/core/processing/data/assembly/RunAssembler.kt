@@ -19,12 +19,21 @@ package com.buzbuz.smartautoclicker.core.processing.data.assembly
 import android.util.Log
 
 import com.buzbuz.smartautoclicker.core.domain.IRepository
+import com.buzbuz.smartautoclicker.core.domain.ScenarioExtensionsRepository
+import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
+import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
+import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 
 import javax.inject.Inject
 
-/** Reads a scenario from the repository and applies option values as counter start values. */
+/**
+ * Reads a scenario and its included modules from the repositories, and resolves counter start values.
+ *
+ * Start value precedence per counter: option value, else menu last value, else default value.
+ */
 internal class RunAssembler @Inject constructor(
     private val scenarioRepository: IRepository,
+    private val extensionsRepository: ScenarioExtensionsRepository,
 ) {
 
     /**
@@ -32,36 +41,105 @@ internal class RunAssembler @Inject constructor(
      *
      * @param scenarioId the identifier of the scenario.
      * @param optionValues counter name to start value. Unknown names and non finite values are ignored.
-     * @return the assembled run, or null if the scenario does not exist.
      */
-    suspend fun assemble(scenarioId: Long, optionValues: Map<String, Double> = emptyMap()): AssembledRun? {
-        val scenario = scenarioRepository.getScenario(scenarioId) ?: return null
-        val counters = scenarioRepository.getCounters(scenarioId)
+    suspend fun assemble(scenarioId: Long, optionValues: Map<String, Double> = emptyMap()): AssemblyResult {
+        val scenario = scenarioRepository.getScenario(scenarioId) ?: return AssemblyResult.ScenarioNotFound
 
-        val knownNames = counters.map { it.counterName }.toSet()
-        val validOverrides = optionValues.filter { (name, value) ->
-            when {
-                name !in knownNames -> {
-                    Log.w(TAG, "Ignoring option for unknown counter '$name'")
-                    false
-                }
-                !value.isFinite() -> {
-                    Log.w(TAG, "Ignoring non finite value for counter '$name': $value")
-                    false
-                }
-                else -> true
-            }
+        val validOptions = optionValues.filter { (name, value) ->
+            if (!value.isFinite()) Log.w(TAG, "Ignoring non finite value for counter '$name': $value")
+            value.isFinite()
         }
 
-        return AssembledRun(
-            scenario = scenario,
-            screenEvents = scenarioRepository.getScreenEvents(scenarioId),
-            triggerEvents = scenarioRepository.getTriggerEvents(scenarioId),
-            counters = counters.map { counter ->
-                validOverrides[counter.counterName]?.let { counter.copy(defaultValue = it) } ?: counter
-            },
+        // Host counters with resolved start values
+        val lastValues = extensionsRepository.getMenuItems(scenarioId)
+            .mapNotNull { item -> item.lastValue?.takeIf { it.isFinite() }?.let { item.counterName to it } }
+            .toMap()
+        val hostCounters = scenarioRepository.getCounters(scenarioId).map { counter ->
+            val start = validOptions[counter.counterName] ?: lastValues[counter.counterName]
+            if (start != null) counter.copy(defaultValue = start) else counter
+        }
+        val hostStartValues = hostCounters.associate { it.counterName to it.defaultValue }
+
+        // Modules
+        val hostScreenEvents = scenarioRepository.getScreenEvents(scenarioId)
+        val screenEvents = hostScreenEvents.toMutableList()
+        val triggerEvents = scenarioRepository.getTriggerEvents(scenarioId).toMutableList()
+        val counters = hostCounters.toMutableList()
+        val modules = mutableListOf<LoadedModule>()
+        val missing = mutableListOf<String>()
+        val loadedIds = mutableSetOf<Long>()
+        // Computed only once a module event needs it
+        var lastPriority: Int? = null
+
+        for (include in extensionsRepository.getIncludes(scenarioId)) {
+            val moduleId = include.moduleScenarioId
+            if (moduleId == scenarioId) continue
+            if (moduleId != null && moduleId in loadedIds) continue
+            if (include.loadWhenCounter != null && hostStartValues[include.loadWhenCounter] != include.loadWhenValue)
+                continue
+
+            val moduleScenario = moduleId?.let { scenarioRepository.getScenario(it) }
+            if (moduleId == null || moduleScenario == null) {
+                if (include.moduleName !in missing) missing += include.moduleName
+                continue
+            }
+            loadedIds += moduleId
+
+            val hasCall = include.callCounter != null
+            val moduleScreen = scenarioRepository.getScreenEvents(moduleId)
+            val moduleTrigger = scenarioRepository.getTriggerEvents(moduleId)
+
+            val entryIds = if (hasCall) {
+                (moduleScreen.filter { it.enabledOnStart }.map { it.id.databaseId } +
+                        moduleTrigger.filter { it.enabledOnStart }.map { it.id.databaseId }).toSet()
+            } else emptySet()
+
+            for (event in moduleScreen) {
+                val priority = (lastPriority ?: (hostScreenEvents.maxOfOrNull { it.priority } ?: -1)) + 1
+                lastPriority = priority
+                screenEvents += event.withPriority(priority, hasCall)
+            }
+            for (event in moduleTrigger) {
+                triggerEvents += if (hasCall) event.copy(enabledOnStart = false) else event
+            }
+            for (counter in scenarioRepository.getCounters(moduleId)) {
+                if (counters.none { it.counterName == counter.counterName }) {
+                    counters += counter.withOption(validOptions)
+                }
+            }
+
+            modules += LoadedModule(
+                scenarioId = moduleId,
+                name = moduleScenario.name,
+                callCounter = include.callCounter,
+                pauseHost = include.pauseHost,
+                eventIds = (moduleScreen.map { it.id.databaseId } + moduleTrigger.map { it.id.databaseId }).toSet(),
+                entryEventIds = entryIds,
+            )
+        }
+
+        if (missing.isNotEmpty()) return AssemblyResult.MissingModules(missing)
+
+        val knownNames = counters.map { it.counterName }.toSet()
+        validOptions.keys.filter { it !in knownNames }
+            .forEach { Log.w(TAG, "Ignoring option for unknown counter '$it'") }
+
+        return AssemblyResult.Success(
+            AssembledRun(
+                scenario = scenario,
+                screenEvents = screenEvents,
+                triggerEvents = triggerEvents,
+                counters = counters,
+                modules = modules,
+            )
         )
     }
+
+    private fun ScreenEvent.withPriority(newPriority: Int, disable: Boolean): ScreenEvent =
+        copy(priority = newPriority, enabledOnStart = if (disable) false else enabledOnStart)
+
+    private fun Counter.withOption(options: Map<String, Double>): Counter =
+        options[counterName]?.let { copy(defaultValue = it) } ?: this
 }
 
 private const val TAG = "RunAssembler"
