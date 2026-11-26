@@ -109,7 +109,7 @@ internal class ActionExecutor(
                 is Gesture -> executeGesture(event, action, results)
                 is Pause -> executePause(action, onHoldDurationElapsed)
                 is Intent -> executeIntent(action)
-                is ToggleEvent -> executeToggleEvent(action)
+                is ToggleEvent -> executeToggleEvent(event, action)
                 is ChangeCounter -> executeChangeCounter(action, results)
                 is Notification -> executeNotification(event, action)
                 is SystemAction -> executeSystemAction(action)
@@ -267,18 +267,24 @@ internal class ActionExecutor(
 
     /**
      * Execute the provided toggle event.
+     *
+     * A toggle all only affects the events of the script owning [event]. All changes of the action are applied as
+     * one, so a called module handing over from one of its events to another does not return in between.
+     *
+     * @param event the event executing the action.
      * @param toggleEvent the toggleEvent to be executed.
      */
-    private fun executeToggleEvent(toggleEvent: ToggleEvent) {
+    private fun executeToggleEvent(event: Event, toggleEvent: ToggleEvent) = processingState.batchEventChanges {
         if (toggleEvent.toggleAll) {
+            val scenarioId = event.scenarioId.databaseId
             when (toggleEvent.toggleAllType) {
-                ToggleEvent.ToggleType.ENABLE -> processingState.enableAll()
-                ToggleEvent.ToggleType.DISABLE -> processingState.disableAll()
-                ToggleEvent.ToggleType.TOGGLE -> processingState.toggleAll()
+                ToggleEvent.ToggleType.ENABLE -> processingState.enableAll(scenarioId)
+                ToggleEvent.ToggleType.DISABLE -> processingState.disableAll(scenarioId)
+                ToggleEvent.ToggleType.TOGGLE -> processingState.toggleAll(scenarioId)
                 null -> Unit
             }
 
-            return
+            return@batchEventChanges
         }
 
         toggleEvent.eventToggles.forEach { eventToggle ->

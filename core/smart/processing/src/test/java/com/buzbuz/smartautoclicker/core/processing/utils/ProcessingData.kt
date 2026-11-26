@@ -36,9 +36,10 @@ internal object ProcessingData {
         actions: List<Action> = emptyList(),
         conditions: List< ScreenCondition.Image> = emptyList(),
         enableOnStart: Boolean = true,
+        scenarioId: Long = 1L,
     ) = ScreenEvent(
         id = Identifier(databaseId = id),
-        scenarioId = Identifier(databaseId = 1L),
+        scenarioId = Identifier(databaseId = scenarioId),
         name = "TOTO",
         conditionOperator = operator,
         priority = 0,

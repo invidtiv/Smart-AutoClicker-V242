@@ -42,6 +42,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
+import com.buzbuz.smartautoclicker.core.processing.data.assembly.LoadedModule
 import com.buzbuz.smartautoclicker.core.processing.data.processor.ScenarioProcessor
 import com.buzbuz.smartautoclicker.core.processing.data.scaling.ScalingManager
 import com.buzbuz.smartautoclicker.core.processing.data.scaling.ScreenConditionScalingInfo
@@ -192,6 +193,7 @@ class DetectorEngine @Inject constructor(
         counters: List<Counter>,
         liveDebugging: Boolean,
         generateReport: Boolean,
+        modules: List<LoadedModule> = emptyList(),
         imageDetectorFactory: () -> ImageDetector? = NativeDetector::newInstance,
     ) {
         if (_state.value != DetectorState.RECORDING) {
@@ -270,6 +272,7 @@ class DetectorEngine @Inject constructor(
                 unblockWorkaroundEnabled = settingsRepository.isInputBlockWorkaroundEnabled(),
                 onStopRequested = { stopDetection() },
                 progressListener  = if (liveDebugging || generateReport) debuggingListener else null,
+                modules = modules,
             )
             scenarioProcessor?.onScenarioStart(context)
 

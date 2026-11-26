@@ -185,6 +185,7 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
             counters = run.counters,
             liveDebugging = liveDebugging,
             generateReport = generateReport,
+            modules = run.modules,
         )
 
         autoStopDuration?.let { duration ->

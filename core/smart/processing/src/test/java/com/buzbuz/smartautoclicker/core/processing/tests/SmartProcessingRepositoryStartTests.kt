@@ -145,6 +145,38 @@ class SmartProcessingRepositoryStartTests {
     }
 
     @Test
+    fun start_passes_loaded_modules_to_engine() = runTest {
+        val moduleId = 2L
+        coEvery { mockExtensions.getIncludes(SCENARIO_ID) } returns listOf(
+            ScenarioInclude(
+                hostScenarioId = SCENARIO_ID, moduleScenarioId = moduleId, moduleName = "M", position = 0,
+                callCounter = "a",
+            ),
+        )
+        coEvery { mockRepository.getScenario(moduleId) } returns
+                Scenario(id = Identifier(databaseId = moduleId), name = "M", detectionQuality = 960)
+        coEvery { mockRepository.getScreenEvents(moduleId) } returns emptyList()
+        coEvery { mockRepository.getTriggerEvents(moduleId) } returns emptyList()
+        coEvery { mockRepository.getCounters(moduleId) } returns emptyList()
+
+        repository.startDetection(context, false, false, null)
+
+        coVerify {
+            mockEngine.startDetection(
+                context = any(),
+                scenario = any(),
+                screenEvents = any(),
+                triggerEvents = any(),
+                counters = any(),
+                liveDebugging = any(),
+                generateReport = any(),
+                modules = match { modules -> modules.single().scenarioId == moduleId && modules.single().callCounter == "a" },
+                imageDetectorFactory = any(),
+            )
+        }
+    }
+
+    @Test
     fun start_returns_started() = runTest {
         assertEquals(StartResult.Started, repository.startDetection(context, false, false, null))
     }
@@ -159,7 +191,7 @@ class SmartProcessingRepositoryStartTests {
 
         assertEquals(StartResult.MissingModules(listOf("Gone")), result)
         verify(exactly = 0) {
-            mockEngine.startDetection(any(), any(), any(), any(), any(), any(), any(), any())
+            mockEngine.startDetection(any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
     }
 
@@ -184,7 +216,7 @@ class SmartProcessingRepositoryStartTests {
         assertEquals(StartResult.ScenarioNotFound, repository.startDetection(context, false, false, null))
 
         verify(exactly = 0) {
-            mockEngine.startDetection(any(), any(), any(), any(), any(), any(), any(), any())
+            mockEngine.startDetection(any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
     }
 }
