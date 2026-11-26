@@ -74,6 +74,8 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.config.Scena
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.more.debugview.DebugViewSettingsViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.imageevents.ImageEventListViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.more.MoreViewModel
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.modules.ModuleConfigViewModel
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.modules.ModulesViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.triggerevents.TriggerEventListViewModel
 
 import dagger.hilt.EntryPoint
@@ -123,6 +125,8 @@ interface ScenarioConfigViewModelsEntryPoint {
     fun liveDebuggingViewModel(): LiveDebuggingViewModel
     fun mainMenuViewModel(): MainMenuModel
     fun moreViewModel(): MoreViewModel
+    fun modulesViewModel(): ModulesViewModel
+    fun moduleConfigViewModel(): ModuleConfigViewModel
     fun numberConditionViewModel(): NumberConditionViewModel
     fun notificationViewModel(): NotificationViewModel
     fun pauseViewModel(): PauseViewModel

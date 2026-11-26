@@ -26,6 +26,11 @@ import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
 import com.buzbuz.smartautoclicker.core.domain.model.counter.CounterOperationValue
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.GetModuleCountersUseCase
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.ModuleCounter
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.SelectableCounter
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.findSelectableCounter
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.counter.toCounterValue
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.toEffectDescription
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.counter.UiCounterOperatorDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.counter.UiOperandType
@@ -55,6 +60,7 @@ class CounterReachedConditionViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val editionRepository: EditionRepository,
     private val monitoredViewsManager: MonitoredViewsManager,
+    getModuleCountersUseCase: GetModuleCountersUseCase,
 ) : ViewModel() {
 
     /** The condition being configured by the user. */
@@ -71,8 +77,9 @@ class CounterReachedConditionViewModel @Inject constructor(
         configuredCondition,
         editionRepository.editionState.editedTriggerConditionState.map { it.hasChanged },
         editionRepository.editionState.editedTriggerConditionState.map { it.canBeSaved },
-    ) { condition, hasChanged, canBeSaved ->
-        condition.toUiState(context, canBeSaved = canBeSaved, hasChanged = hasChanged)
+        getModuleCountersUseCase(),
+    ) { condition, hasChanged, canBeSaved, moduleCounters ->
+        condition.toUiState(context, moduleCounters, canBeSaved = canBeSaved, hasChanged = hasChanged)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun hasUnsavedModifications(): Boolean =
@@ -136,9 +143,14 @@ class CounterReachedConditionViewModel @Inject constructor(
     }
 
 
-    private fun TriggerCondition.OnCounterCountReached.toUiState(context: Context, canBeSaved: Boolean, hasChanged: Boolean): CounterReachedConditionUiState {
-        val counterToChange = UiStaticOrCounterSelection.CounterValue(editionRepository.editionState.getCounter(counterName))
-        val operand = counterValue.toUiStaticOrCounterSelection()
+    private fun TriggerCondition.OnCounterCountReached.toUiState(
+        context: Context,
+        moduleCounters: List<ModuleCounter>,
+        canBeSaved: Boolean,
+        hasChanged: Boolean,
+    ): CounterReachedConditionUiState {
+        val counterToChange = findCounter(counterName, moduleCounters).toCounterValue()
+        val operand = counterValue.toUiStaticOrCounterSelection(moduleCounters)
 
         return CounterReachedConditionUiState(
             canBeSaved = canBeSaved,
@@ -156,10 +168,15 @@ class CounterReachedConditionViewModel @Inject constructor(
         )
     }
 
-    private fun CounterOperationValue.toUiStaticOrCounterSelection(): UiStaticOrCounterSelection =
+    private fun findCounter(name: String, moduleCounters: List<ModuleCounter>): SelectableCounter? =
+        findSelectableCounter(name, editionRepository.editionState.getCounter(name), moduleCounters)
+
+    private fun CounterOperationValue.toUiStaticOrCounterSelection(
+        moduleCounters: List<ModuleCounter>,
+    ): UiStaticOrCounterSelection =
         when (this) {
             is CounterOperationValue.Counter ->
-                UiStaticOrCounterSelection.CounterValue(editionRepository.editionState.getCounter(counterName))
+                findCounter(counterName, moduleCounters).toCounterValue()
 
             is CounterOperationValue.Number ->
                 UiStaticOrCounterSelection.StaticValue(value)

@@ -203,7 +203,7 @@ class ChangeCounterDialog(
     private fun showCounterSelectionDialog(onCounterSelected: (String) -> Unit) {
         overlayManager.navigateTo(
             context = context,
-            newOverlay = CounterSelectionDialog(onCounterSelected),
+            newOverlay = CounterSelectionDialog(showModuleCounters = true, onCounterSelected = onCounterSelected),
             hideCurrent = true,
         )
     }

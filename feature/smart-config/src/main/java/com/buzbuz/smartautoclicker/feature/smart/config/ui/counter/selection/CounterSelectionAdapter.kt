@@ -60,7 +60,7 @@ class CounterSelectionViewHolder(
 ) : RecyclerView.ViewHolder(viewBinding.root) {
 
     fun onBind(item: CounterSelectionUiItem) {
-        viewBinding.title.text = item.counterName
+        viewBinding.title.text = item.displayName
         viewBinding.description.text = item.counterStartingValueDesc
         viewBinding.root.setOnClickListener { onCounterSelected(item) }
     }

@@ -38,6 +38,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.databinding.ContentMoreBinding
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.config.CountersConfigDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.modules.ModulesDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.more.debugview.DebugViewSettingsDialog
 
 import kotlinx.coroutines.launch
@@ -88,6 +89,11 @@ class MoreContent(appContext: Context) : NavBarDialogContent(appContext) {
                 setOnClickListener(viewModel::toggleIsDebugReportEnabled)
                 setOnClickListener { debounceUserInteraction { showCountersConfigDialog() } }
             }
+
+            fieldModules.apply {
+                setTitle(context.getString(R.string.field_modules_title))
+                setOnClickListener { debounceUserInteraction { showModulesDialog() } }
+            }
         }
 
         return viewBinding.root
@@ -100,6 +106,7 @@ class MoreContent(appContext: Context) : NavBarDialogContent(appContext) {
                 launch { viewModel.isDebugReportEnabled.collect(viewBinding.fieldDebugReport::setChecked) }
                 launch { viewModel.showDebugReportEnabled.collect(::updateDebugReportAvailability) }
                 launch { viewModel.counterFieldDescription.collect(::updateCountersDesc) }
+                launch { viewModel.modulesField.collect(::updateModulesField) }
             }
         }
     }
@@ -110,6 +117,13 @@ class MoreContent(appContext: Context) : NavBarDialogContent(appContext) {
 
     private fun updateCountersDesc(desc: String) {
         viewBinding.fieldCounters.setDescription(desc)
+    }
+
+    private fun updateModulesField(state: ModulesFieldState) {
+        viewBinding.fieldModules.apply {
+            setEnabled(state.isEnabled)
+            setDescription(state.description)
+        }
     }
 
     private fun updateDebugReportAvailability(isAvailable: Boolean) {
@@ -134,6 +148,15 @@ class MoreContent(appContext: Context) : NavBarDialogContent(appContext) {
         dialogController.overlayManager.navigateTo(
             context = context,
             newOverlay = CountersConfigDialog(),
+        )
+    }
+
+    private fun showModulesDialog() {
+        if (!viewBinding.fieldModules.root.isEnabled) return
+
+        dialogController.overlayManager.navigateTo(
+            context = context,
+            newOverlay = ModulesDialog(),
         )
     }
 }

@@ -22,15 +22,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
+import com.buzbuz.smartautoclicker.core.domain.ScenarioExtensionsRepository
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.hostDatabaseId
 import dagger.hilt.android.qualifiers.ApplicationContext
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,6 +48,7 @@ class MoreViewModel @Inject constructor(
     editionRepository: EditionRepository,
     private val appComponentsProvider: AppComponentsProvider,
     private val debuggingRepository: DebuggingRepository,
+    extensionsRepository: ScenarioExtensionsRepository,
 ) : ViewModel() {
 
     /** Tells if the debug view is enabled or not. */
@@ -62,6 +69,25 @@ class MoreViewModel @Inject constructor(
         .map { counters ->
             if (counters.isEmpty()) context.getString(R.string.field_counters_desc_empty)
             else context.getString(R.string.field_counters_desc, counters.size)
+        }
+
+    /** The "Modules" entry: only available once the scenario has been saved, as includes refer to its database id. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val modulesField: Flow<ModulesFieldState> = editionRepository.editionState.scenarioState
+        .map { it.value.hostDatabaseId() }
+        .distinctUntilChanged()
+        .flatMapLatest { hostId ->
+            if (hostId == null) flowOf(
+                ModulesFieldState(isEnabled = false, description = context.getString(R.string.field_modules_desc_unsaved))
+            )
+            else extensionsRepository.getIncludesFlow(hostId).map { includes ->
+                ModulesFieldState(
+                    isEnabled = true,
+                    description =
+                        if (includes.isEmpty()) context.getString(R.string.field_modules_desc_empty)
+                        else context.getString(R.string.field_modules_desc, includes.size),
+                )
+            }
         }
 
     init {
@@ -90,3 +116,8 @@ class MoreViewModel @Inject constructor(
     fun getTutorialActivityComponent(): ComponentName =
         appComponentsProvider.tutorialActivityComponentName
 }
+
+data class ModulesFieldState(
+    val isEnabled: Boolean,
+    val description: String,
+)

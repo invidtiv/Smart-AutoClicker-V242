@@ -30,6 +30,11 @@ import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.condition.GetImageConditionBitmapJobUseCase
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.GetModuleCountersUseCase
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.ModuleCounter
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.SelectableCounter
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.findSelectableCounter
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.counter.toCounterValue
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.toEffectDescription
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.counter.UiConditionPositionTypeDropdownItem
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.counter.UiCounterOperatorDropdownItem
@@ -64,12 +69,17 @@ class ChangeCounterViewModel @Inject constructor(
     private val editionRepository: EditionRepository,
     private val monitoredViewsManager: MonitoredViewsManager,
     private val getImageConditionBitmapJobUseCase: GetImageConditionBitmapJobUseCase,
+    getModuleCountersUseCase: GetModuleCountersUseCase,
 ) : ViewModel() {
 
-    /** The action being configured by the user. */
-    private val configuredChangeCounter = editionRepository.editionState.editedActionState
-        .mapNotNull { action -> action.value }
-        .filterIsInstance<ChangeCounter>()
+    /** The action being configured by the user, with the counters of the included modules. */
+    private val configuredChangeCounter = combine(
+        editionRepository.editionState.editedActionState
+            .mapNotNull { action -> action.value }
+            .filterIsInstance<ChangeCounter>(),
+        getModuleCountersUseCase(),
+        ::Pair,
+    )
 
     val isEditingAction: Flow<Boolean> = editionRepository.isEditingAction
         .distinctUntilChanged()
@@ -81,9 +91,10 @@ class ChangeCounterViewModel @Inject constructor(
         editionRepository.editionState.editedActionState.map { it.canBeSaved },
         editionRepository.editionState.editedEventState.map { it.value is ScreenEvent },
         editionRepository.editionState.editedEventScreenConditionsState,
-    ) { action, hasChanged, canBeSaved, isScreenEvent, conditionsState ->
+    ) { (action, moduleCounters), hasChanged, canBeSaved, isScreenEvent, conditionsState ->
         action.toUiState(
             context = context,
+            moduleCounters = moduleCounters,
             canBeSaved = canBeSaved,
             hasChanged = hasChanged,
             isScreenEvent = isScreenEvent,
@@ -172,13 +183,14 @@ class ChangeCounterViewModel @Inject constructor(
 
     private fun ChangeCounter.toUiState(
         context: Context,
+        moduleCounters: List<ModuleCounter>,
         canBeSaved: Boolean,
         hasChanged: Boolean,
         isScreenEvent: Boolean,
         availableConditions: List<ScreenCondition>,
     ): ChangeCounterUiState {
-        val counterToChange = UiStaticOrCounterSelection.CounterValue(editionRepository.editionState.getCounter(counterName))
-        val operand = operationValue.toUiStaticOrCounterSelection(availableConditions)
+        val counterToChange = findCounter(counterName, moduleCounters).toCounterValue()
+        val operand = operationValue.toUiStaticOrCounterSelection(availableConditions, moduleCounters)
 
         return ChangeCounterUiState(
             canBeSaved = canBeSaved,
@@ -198,12 +210,16 @@ class ChangeCounterViewModel @Inject constructor(
         )
     }
 
+    private fun findCounter(name: String, moduleCounters: List<ModuleCounter>): SelectableCounter? =
+        findSelectableCounter(name, editionRepository.editionState.getCounter(name), moduleCounters)
+
     private fun CounterOperationValue.toUiStaticOrCounterSelection(
         availableConditions: List<ScreenCondition>,
+        moduleCounters: List<ModuleCounter>,
     ): UiStaticOrCounterSelection =
         when (this) {
             is CounterOperationValue.Counter ->
-                UiStaticOrCounterSelection.CounterValue(editionRepository.editionState.getCounter(counterName))
+                findCounter(counterName, moduleCounters).toCounterValue()
 
             is CounterOperationValue.Number ->
                 UiStaticOrCounterSelection.StaticValue(value)

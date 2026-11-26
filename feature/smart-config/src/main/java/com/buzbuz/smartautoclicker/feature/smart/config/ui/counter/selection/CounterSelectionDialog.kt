@@ -38,9 +38,21 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.coroutines.launch
 import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
 
+/** @param onCounterSelected called with the name of the selected counter. */
 class CounterSelectionDialog(
     private val onCounterSelected: (String) -> Unit,
 ) : OverlayDialog(R.style.ScenarioConfigTheme) {
+
+    /** True to also list the counters of the modules included in the edited scenario. */
+    private var showModuleCounters: Boolean = false
+
+    /**
+     * @param showModuleCounters true to also list the counters of the modules included in the edited scenario.
+     * @param onCounterSelected called with the name of the selected counter.
+     */
+    constructor(showModuleCounters: Boolean, onCounterSelected: (String) -> Unit) : this(onCounterSelected) {
+        this.showModuleCounters = showModuleCounters
+    }
 
     override fun tutorialMonitoringTag(): String = MonitoredOverlayType.COUNTER_SELECTION.name
 
@@ -55,6 +67,8 @@ class CounterSelectionDialog(
     private lateinit var counterNameAdapter: CounterSelectionAdapter
 
     override fun onCreateView(): ViewGroup {
+        viewModel.setShowModuleCounters(showModuleCounters)
+
         viewBinding = DialogBaseListBinding.inflate(LayoutInflater.from(context)).apply {
             layoutTopBar.apply {
                 dialogTitle.setText(R.string.generic_counters)
