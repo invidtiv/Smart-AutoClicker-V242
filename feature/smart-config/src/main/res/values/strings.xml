@@ -597,6 +597,49 @@
     <string name="field_counter_selection_desc">Starting value: %1$s</string>
     <string name="field_counter_selection_desc_empty">Click here to select a counter</string>
 
+    <string name="button_text_counter_ask_at_launch">Ask at launch</string>
+    <string name="button_text_counter_ask_at_launch_enabled">Asked at launch</string>
+    <string name="message_counter_ask_at_launch_unsaved">Save the script first to ask for this counter at launch</string>
+
+
+    <!-- Dialog Counter Ask at launch ============================================================================== -->
+
+    <string name="dialog_title_counter_launch_option">Ask at launch</string>
+
+    <string name="field_launch_option_enabled_title">Ask at launch</string>
+    <string name="field_launch_option_enabled_desc_on">The value is asked each time the script is started from the floating menu</string>
+    <string name="field_launch_option_enabled_desc_off">The starting value of the counter is used</string>
+    <string name="field_launch_option_label">Question</string>
+    <string name="dropdown_label_launch_option_type">Answer type</string>
+    <string name="dropdown_item_launch_option_type_switch">Switch</string>
+    <string name="dropdown_helper_text_launch_option_type_switch">On sets the counter to 1, off sets it to 0</string>
+    <string name="dropdown_item_launch_option_type_choice">Choice</string>
+    <string name="dropdown_helper_text_launch_option_type_choice">The counter is set to the value of the selected option</string>
+    <string name="dropdown_item_launch_option_type_number">Number</string>
+    <string name="dropdown_helper_text_launch_option_type_number">The counter is set to the typed number</string>
+    <string name="field_launch_option_min">Minimum (optional)</string>
+    <string name="field_launch_option_max">Maximum (optional)</string>
+    <string name="field_launch_option_error_invalid_number">Not a valid number</string>
+    <string name="field_launch_option_error_range">Minimum is greater than maximum</string>
+    <string name="field_launch_option_options_title">Options</string>
+    <string name="message_launch_option_no_option">Add at least one option</string>
+    <string name="field_launch_option_choice_label">Label</string>
+    <string name="field_launch_option_choice_value">Value</string>
+    <string name="field_launch_option_choice_error_label">A label is required</string>
+    <string name="button_text_launch_option_add">Add option</string>
+
+
+    <!-- Dialog Launch menu ======================================================================================== -->
+
+    <string name="button_text_launch_menu_start">Start</string>
+    <string name="field_launch_menu_number_error_empty">Enter a value</string>
+    <string name="field_launch_menu_number_error_invalid">Not a valid number</string>
+    <string name="field_launch_menu_number_error_range">Must be between %1$s and %2$s</string>
+    <string name="field_launch_menu_number_error_min">Must be at least %1$s</string>
+    <string name="field_launch_menu_number_error_max">Must be at most %1$s</string>
+    <string name="message_start_error_generic">This script can\'t be started.</string>
+    <string name="message_start_error_missing_modules">This script can\'t be started, these modules are missing: %1$s</string>
+
 
     <!-- Dialogs copy fix ===================================================================================== -->
 

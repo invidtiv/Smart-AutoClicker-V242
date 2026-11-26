@@ -37,6 +37,7 @@ import com.buzbuz.smartautoclicker.core.common.overlays.manager.OverlayManager.C
 import com.buzbuz.smartautoclicker.core.common.overlays.menu.OverlayMenu
 import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.Tip
 import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredOverlayType
+import com.buzbuz.smartautoclicker.core.processing.domain.StartResult
 import com.buzbuz.smartautoclicker.core.ui.utils.AnimatedStatesImageButtonController
 import com.buzbuz.smartautoclicker.core.ui.utils.getDynamicColorsContext
 import com.buzbuz.smartautoclicker.feature.smart.config.R
@@ -49,6 +50,8 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.debugging.Li
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.debugging.LiveDebuggingDisplayConfig
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.debugging.LiveDebuggingUiState
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.debugging.LiveDebuggingViewModel
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.launchmenu.LaunchMenuDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.launchmenu.getStartErrorMessage
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.ScenarioDialog
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -101,6 +104,11 @@ class MainMenu(private val onStopClicked: () -> Unit) : OverlayMenu() {
     /** The coroutine job for the observable used in debug mode. Null when not in debug mode. */
     private var debugObservableJob: Job? = null
 
+    /** The coroutine job checking if the launch menu must be shown on play. Null if none was started. */
+    private var launchMenuCheckJob: Job? = null
+    /** The answers of the launch menu, waiting for this menu to be shown again to start the detection. */
+    private var pendingLaunchOptionValues: Map<String, Double>? = null
+
     /**
      * Tells if this service has handled onKeyEvent with ACTION_DOWN for a key in order to return
      * the correct value when ACTION_UP is received.
@@ -142,6 +150,7 @@ class MainMenu(private val onStopClicked: () -> Unit) : OverlayMenu() {
                 launch { viewModel.uiState.collect(::updateUiState) }
                 launch { viewModel.nativeLibError.collect(::showNativeLibErrorDialogIfNeeded) }
                 launch { viewModel.screenCaptureError.collect(::showScreenCaptureErrorDialogIfNeeded) }
+                launch { viewModel.startError.collect(::showStartErrorDialog) }
             }
         }
     }
@@ -241,7 +250,34 @@ class MainMenu(private val onStopClicked: () -> Unit) : OverlayMenu() {
             return
         }
 
-        viewModel.toggleDetection(context)
+        toggleDetectionOrShowLaunchMenu()
+    }
+
+    /**
+     * Stop the detection if it is running. If not, start it, unless the scenario has a launch menu: then show it, and
+     * the detection will be started with its answers once it is closed (see [onResume]).
+     */
+    private fun toggleDetectionOrShowLaunchMenu() {
+        if (viewModel.isDetectionRunning()) {
+            viewModel.toggleDetection(context)
+            return
+        }
+
+        if (launchMenuCheckJob?.isActive == true) return
+        launchMenuCheckJob = lifecycleScope.launch {
+            if (viewModel.getLaunchMenuItems().isEmpty()) viewModel.toggleDetection(context)
+            else showLaunchMenuDialog()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        // The launch menu has been closed with Start: the menu is shown again, start with the answers.
+        pendingLaunchOptionValues?.let { optionValues ->
+            pendingLaunchOptionValues = null
+            viewModel.toggleDetection(context, optionValues)
+        }
     }
 
     private fun updateUiState(uiState: MainMenuUiState?) {
@@ -399,8 +435,29 @@ class MainMenu(private val onStopClicked: () -> Unit) : OverlayMenu() {
 
     private fun showStopVolumeDownTutorialDialog() {
         tutorialNavigator.showTipDialog(context, Tip.STOP_WITH_VOLUME_DOWN) {
-            viewModel.toggleDetection(context)
+            toggleDetectionOrShowLaunchMenu()
         }
+    }
+
+    private fun showLaunchMenuDialog() {
+        overlayManager.navigateTo(
+            context = context,
+            newOverlay = LaunchMenuDialog(
+                onStart = { optionValues -> pendingLaunchOptionValues = optionValues },
+            ),
+            hideCurrent = true,
+        )
+    }
+
+    private fun showStartErrorDialog(result: StartResult) {
+        val message = context.getStartErrorMessage(result) ?: return
+
+        MaterialAlertDialogBuilder(context.getDynamicColorsContext(R.style.AppTheme))
+            .setTitle(R.string.dialog_overlay_title_warning)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+            .showAsOverlay()
     }
 
     private fun showNativeLibErrorDialogIfNeeded(haveError: Boolean) {

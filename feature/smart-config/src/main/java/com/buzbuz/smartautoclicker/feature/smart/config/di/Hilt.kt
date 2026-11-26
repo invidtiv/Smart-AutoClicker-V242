@@ -63,6 +63,8 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.copy.fix.eventchildre
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.copy.fix.event.FixEventsCopyViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.config.CountersConfigViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.creation.CountersCreationViewModel
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.launchoption.CounterLaunchOptionViewModel
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.launchmenu.LaunchMenuViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.reference.CounterReferenceViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.selection.CounterSelectionViewModel
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.event.EventDialogViewModel
@@ -96,6 +98,7 @@ interface ScenarioConfigViewModelsEntryPoint {
     fun counterReferenceViewModel(): CounterReferenceViewModel
     fun counterSelectionViewModel(): CounterSelectionViewModel
     fun countersViewModel(): CountersConfigViewModel
+    fun counterLaunchOptionViewModel(): CounterLaunchOptionViewModel
     fun counterReachedConditionViewModel(): CounterReachedConditionViewModel
     fun debugViewSettingsViewModel(): DebugViewSettingsViewModel
     fun eventCopyModel(): EventCopyViewModel
@@ -116,6 +119,7 @@ interface ScenarioConfigViewModelsEntryPoint {
     fun imageEventListViewModel(): ImageEventListViewModel
     fun intentActionsSelectionViewModel(): IntentActionsSelectionViewModel
     fun intentViewModel(): IntentViewModel
+    fun launchMenuViewModel(): LaunchMenuViewModel
     fun liveDebuggingViewModel(): LiveDebuggingViewModel
     fun mainMenuViewModel(): MainMenuModel
     fun moreViewModel(): MoreViewModel

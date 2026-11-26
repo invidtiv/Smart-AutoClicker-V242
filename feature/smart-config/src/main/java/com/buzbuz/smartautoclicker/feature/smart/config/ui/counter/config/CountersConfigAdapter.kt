@@ -41,6 +41,7 @@ import kotlin.arrayOf
  * @param onSetByClick Click listener for the "Set by" button.
  * @param onReadByClick Click listener for the "Read by" button.
  * @param onDeleteClick Click listener for the delete button.
+ * @param onAskAtLaunchClick Click listener for the "Ask at launch" button.
  * @param onStartingValueChange Listener for when the starting value is changed.
  */
 class CountersConfigAdapter(
@@ -48,6 +49,7 @@ class CountersConfigAdapter(
     private val onSetByClick: (CounterUiItem) -> Unit,
     private val onReadByClick: (CounterUiItem) -> Unit,
     private val onDeleteClick: (CounterUiItem) -> Unit,
+    private val onAskAtLaunchClick: (CounterUiItem) -> Unit,
     private val onCounterClicked: (CounterUiItem) -> Unit,
     private val onStartingValueChange: (CounterUiItem, Double) -> Unit,
     private val onCancelReplace: () -> Unit,
@@ -60,6 +62,7 @@ class CountersConfigAdapter(
             onSetByClick = onSetByClick,
             onReadByClick = onReadByClick,
             onDeleteClick = onDeleteClick,
+            onAskAtLaunchClick = onAskAtLaunchClick,
             onCounterClicked = onCounterClicked,
             onStartingValueChange = onStartingValueChange,
             onCancelReplace = onCancelReplace,
@@ -84,7 +87,9 @@ private object CounterDiffCallback : DiffUtil.ItemCallback<CounterUiItem>() {
         oldItem.readByButtonText == newItem.readByButtonText &&
         oldItem.readByButtonIsEmpty == newItem.readByButtonIsEmpty &&
         oldItem.deleteButtonText == newItem.deleteButtonText &&
-        oldItem.deleteButtonEnabled == newItem.deleteButtonEnabled
+        oldItem.deleteButtonEnabled == newItem.deleteButtonEnabled &&
+        oldItem.askAtLaunchButtonText == newItem.askAtLaunchButtonText &&
+        oldItem.askAtLaunchEnabled == newItem.askAtLaunchEnabled
 }
 
 class CountersConfigViewHolder(
@@ -93,6 +98,7 @@ class CountersConfigViewHolder(
     onSetByClick: (CounterUiItem) -> Unit,
     onReadByClick: (CounterUiItem) -> Unit,
     onDeleteClick: (CounterUiItem) -> Unit,
+    onAskAtLaunchClick: (CounterUiItem) -> Unit,
     onCounterClicked: (CounterUiItem) -> Unit,
     onStartingValueChange: (CounterUiItem, Double) -> Unit,
     onCancelReplace: () -> Unit,
@@ -107,6 +113,7 @@ class CountersConfigViewHolder(
             writtenByButton.setOnClickListener { item?.let(onSetByClick) }
             readByButton.setOnClickListener { item?.let(onReadByClick) }
             deleteButton.setOnClickListener { item?.let(onDeleteClick) }
+            askAtLaunchButton.setOnClickListener { item?.let(onAskAtLaunchClick) }
             replaceByText.setOnClickListener { onCancelReplace() }
 
             layoutStartingValue.textLayout.hint = root.context.getString(R.string.field_label_counter_starting_value)
@@ -134,6 +141,8 @@ class CountersConfigViewHolder(
                 writtenByButton.visibility = View.VISIBLE
                 readByButton.visibility = View.VISIBLE
                 deleteButton.visibility = View.VISIBLE
+                askAtLaunchButton.visibility = View.VISIBLE
+                askAtLaunchHint.visibility = if (newItem.askAtLaunchEnabled) View.GONE else View.VISIBLE
 
                 val startingValueText = newItem.startingValue.toNaturalDisplayString()
                 layoutStartingValue.setText(startingValueText, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
@@ -143,6 +152,8 @@ class CountersConfigViewHolder(
                 writtenByButton.visibility = View.GONE
                 readByButton.visibility = View.GONE
                 deleteButton.visibility = View.GONE
+                askAtLaunchButton.visibility = View.GONE
+                askAtLaunchHint.visibility = View.GONE
             }
 
             writtenByButton.apply {
@@ -156,6 +167,9 @@ class CountersConfigViewHolder(
 
             deleteButton.text = newItem.deleteButtonText
             deleteButton.isEnabled = newItem.deleteButtonEnabled
+
+            askAtLaunchButton.text = newItem.askAtLaunchButtonText
+            askAtLaunchButton.isEnabled = newItem.askAtLaunchEnabled
 
             replaceByText.visibility = if (newItem.selectedForReplacement) View.VISIBLE else View.GONE
         }

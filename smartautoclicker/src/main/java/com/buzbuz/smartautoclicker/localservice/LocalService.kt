@@ -22,6 +22,7 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.util.Log
 import android.view.KeyEvent
+import android.widget.Toast
 
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
 import com.buzbuz.smartautoclicker.core.common.accessibility.domain.LocalAccessibilityService
@@ -34,10 +35,12 @@ import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbScenario
 import com.buzbuz.smartautoclicker.core.dumb.engine.DumbEngine
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
+import com.buzbuz.smartautoclicker.core.processing.domain.StartResult
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import com.buzbuz.smartautoclicker.core.settings.domain.SettingsRepository
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.MainMenu
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.launchmenu.getStartErrorMessage
 import com.buzbuz.smartautoclicker.feature.dumb.config.ui.DumbMainMenu
 import com.buzbuz.smartautoclicker.feature.notifications.ServiceNotificationController
 import com.buzbuz.smartautoclicker.feature.notifications.ServiceNotificationListener
@@ -284,13 +287,21 @@ class LocalService(
 
     private fun startSmartScenario(optionValues: Map<String, Double> = emptyMap()) {
         serviceScope.launch {
-            smartProcessingRepository.startDetection(
+            val result = smartProcessingRepository.startDetection(
                 context = context,
                 autoStopDuration = revenueRepository.consumeTrial(),
                 liveDebugging = debuggingRepository.isDebugViewEnabled(),
                 generateReport = debuggingRepository.isDebugReportEnabled(),
                 optionValues = optionValues,
             )
+
+            // No overlay is involved in this start: tell the user with a toast (serviceScope runs on the main thread).
+            if (result != StartResult.Started) {
+                Log.w(TAG, "Smart scenario not started: $result")
+                context.getStartErrorMessage(result)?.let { message ->
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 

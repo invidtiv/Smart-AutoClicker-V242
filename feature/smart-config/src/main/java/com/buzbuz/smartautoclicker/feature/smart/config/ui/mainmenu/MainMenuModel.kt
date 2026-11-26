@@ -28,7 +28,11 @@ import com.buzbuz.smartautoclicker.core.common.revenue.domain.model.UserBillingS
 
 import com.buzbuz.smartautoclicker.core.common.tutorial.domain.TutorialRepository
 import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.Tip
+import com.buzbuz.smartautoclicker.core.domain.IRepository
+import com.buzbuz.smartautoclicker.core.domain.ScenarioExtensionsRepository
+import com.buzbuz.smartautoclicker.core.domain.model.extensions.MenuItem
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
+import com.buzbuz.smartautoclicker.core.processing.domain.StartResult
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.core.common.tutorial.domain.MonitoredViewsManager
@@ -36,10 +40,13 @@ import com.buzbuz.smartautoclicker.core.common.tutorial.impl.monitoring.ViewPosi
 import com.buzbuz.smartautoclicker.core.common.tutorial.domain.model.monitoring.MonitoredViewType
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.alphabet.AreRequiredAlphabetModelsInstalledUseCase
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu.launchmenu.loadLaunchMenuEntries
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -67,6 +74,8 @@ class MainMenuModel @Inject constructor(
     private val monitoredViewsManager: MonitoredViewsManager,
     private val debuggingRepository: DebuggingRepository,
     areRequiredAlphabetModelsInstalledUseCase: AreRequiredAlphabetModelsInstalledUseCase,
+    private val repository: IRepository,
+    private val extensionsRepository: ScenarioExtensionsRepository,
 ) : ViewModel() {
 
     private val scenarioDbId: StateFlow<Long?> = smartProcessingRepository.scenarioId
@@ -139,18 +148,35 @@ class MainMenuModel @Inject constructor(
         .map { it == DetectionState.ERROR_SCREEN_IMAGE_CAPTURE_FAILED }
         .distinctUntilChanged()
 
+    /** The results of the detection starts that have failed. Each result is delivered once. */
+    private val _startError: Channel<StartResult> = Channel(Channel.BUFFERED)
+    val startError: Flow<StartResult> = _startError.receiveAsFlow()
+
     /** Load an advertisement, if needed. Should be called before showing the paywall to reduce user waiting time. */
     fun loadAdIfNeeded(context: Context) {
         revenueRepository.loadAdIfNeeded(context)
     }
 
-    /** Start/Stop the detection. */
-    fun toggleDetection(context: Context) {
+    /**
+     * Start/Stop the detection.
+     * @param optionValues the start values of counters chosen by the user in the launch menu, if any.
+     */
+    fun toggleDetection(context: Context, optionValues: Map<String, Double> = emptyMap()) {
         when {
             isDetecting.value -> stopDetection()
-            shouldStartPaywall() -> startPaywall(context)
-            else -> startDetection(context)
+            shouldStartPaywall() -> startPaywall(context, optionValues)
+            else -> startDetection(context, optionValues)
         }
+    }
+
+    /** Tells if the detection is currently running. */
+    fun isDetectionRunning(): Boolean =
+        isDetecting.value
+
+    /** @return the launch menu items of the loaded scenario that can be shown, in order. Empty if there is none. */
+    suspend fun getLaunchMenuItems(): List<MenuItem> {
+        val scenarioId = scenarioDbId.value ?: return emptyList()
+        return loadLaunchMenuEntries(scenarioId, repository, extensionsRepository).map { it.item }
     }
 
     /** Stop the detection. Returns true if it was started, false if not. */
@@ -165,7 +191,11 @@ class MainMenuModel @Inject constructor(
         revenueRepository.userBillingState.value.isAdRequested() &&
                 !tutorialRepository.isTutorialStarted()
 
-    private fun startPaywall(context: Context) {
+    private fun startPaywall(context: Context, optionValues: Map<String, Double>) {
+        // A listener from an earlier request must not start a run with its own option values later.
+        paywallResultJob?.cancel()
+        paywallResultJob = null
+
         context.getRevenueNavigator().startPaywallActivity(context)
         _paywallIsVisible.value = true
 
@@ -174,21 +204,33 @@ class MainMenuModel @Inject constructor(
             .onEach {
                 Log.d(TAG, "onPaywall finished")
                 _paywallIsVisible.value = false
-                if (!revenueRepository.userBillingState.value.isAdRequested()) startDetection(context)
+                if (!revenueRepository.userBillingState.value.isAdRequested()) startDetection(context, optionValues)
                 paywallResultJob = null
             }
             .launchIn(viewModelScope)
     }
 
-    private fun startDetection(context: Context) {
+    private fun startDetection(context: Context, optionValues: Map<String, Double>) {
         viewModelScope.launch {
-            smartProcessingRepository.startDetection(
+            val result = smartProcessingRepository.startDetection(
                 context = context,
                 autoStopDuration = revenueRepository.consumeTrial(),
                 liveDebugging = debuggingRepository.isDebugViewEnabled(),
                 generateReport = debuggingRepository.isDebugReportEnabled(),
+                optionValues = optionValues,
             )
+
+            if (result != StartResult.Started) {
+                Log.w(TAG, "Detection not started: $result")
+                _startError.send(result)
+            }
         }
+    }
+
+    override fun onCleared() {
+        paywallResultJob?.cancel()
+        paywallResultJob = null
+        super.onCleared()
     }
 
     fun startScenarioEdition(onEditionStarted: () -> Unit) {

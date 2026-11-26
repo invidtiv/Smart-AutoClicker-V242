@@ -20,6 +20,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 
+import com.buzbuz.smartautoclicker.core.domain.IRepository
+import com.buzbuz.smartautoclicker.core.domain.ScenarioExtensionsRepository
 import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
@@ -32,11 +34,16 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.toN
 
 import dagger.hilt.android.qualifiers.ApplicationContext
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,6 +56,8 @@ class CountersConfigViewModel @Inject constructor(
     getCounterWriteReferencesUseCase: GetCounterWriteReferencesUseCase,
     private val replaceCounterUseCase: ReplaceCounterUseCase,
     private val editionRepository: EditionRepository,
+    repository: IRepository,
+    extensionsRepository: ScenarioExtensionsRepository,
 ) : ViewModel() {
 
     private val allCounters: Flow<EditedListState<Counter>> = editionRepository.editionState.editedCountersState
@@ -58,13 +67,31 @@ class CountersConfigViewModel @Inject constructor(
     private val selectedForReplacement: MutableStateFlow<CounterUiItem?> = MutableStateFlow(null)
     private val expandedItems: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
 
+    /** The "Ask at launch" state of the counters, from the saved scenario (not the edited one). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val launchOptionStates: Flow<LaunchOptionStates> = editionRepository.editionState.scenarioState
+        .map { it.value?.id?.databaseId }
+        .distinctUntilChanged()
+        .flatMapLatest { scenarioId ->
+            if (scenarioId == null) flowOf(LaunchOptionStates())
+            else combine(
+                repository.getCountersFlow(scenarioId),
+                extensionsRepository.getMenuItemsFlow(scenarioId),
+            ) { savedCounters, menuItems ->
+                LaunchOptionStates(
+                    savedCounterNames = savedCounters.mapTo(mutableSetOf()) { it.counterName },
+                    askedCounterNames = menuItems.mapTo(mutableSetOf()) { it.counterName },
+                )
+            }
+        }
+
     val uiState: StateFlow<CountersUiState?> = combine(
-        allCounters,
+        combine(allCounters, launchOptionStates, ::Pair),
         readReferences,
         writeReferences,
         expandedItems,
         selectedForReplacement
-    ) { counters, readRefs, writeRefs, expanded, forReplacement ->
+    ) { (counters, launchOptions), readRefs, writeRefs, expanded, forReplacement ->
             val counterList = counters.value ?: return@combine CountersUiState.Empty
             val countersItems = counterList.map { counter ->
                 counter.toUiItem(
@@ -74,6 +101,8 @@ class CountersConfigViewModel @Inject constructor(
                     writeReferences = writeRefs.getOrDefault(counter.counterName, emptySet()),
                     isExpanded = expanded.contains(counter.counterName),
                     forReplacement = forReplacement?.counterName == counter.counterName,
+                    isSaved = launchOptions.savedCounterNames.contains(counter.counterName),
+                    isAskedAtLaunch = launchOptions.askedCounterNames.contains(counter.counterName),
                 )
             }.sortedBy { counter -> counter.counterName }
 
@@ -142,6 +171,8 @@ private fun Counter.toUiItem(
     writeReferences: Set<CounterReference>,
     isExpanded: Boolean,
     forReplacement: Boolean,
+    isSaved: Boolean,
+    isAskedAtLaunch: Boolean,
 ): CounterUiItem {
     val writeCount = writeReferences.size
     val readCount = readReferences.size
@@ -163,9 +194,20 @@ private fun Counter.toUiItem(
         readByButtonIsEmpty = readCount == 0,
         deleteButtonText = context.getDeleteButtonText(totalReferences),
         deleteButtonEnabled = (writeCount == 0 && readCount == 0) || counterCount > 1,
-        selectedForReplacement = forReplacement
+        selectedForReplacement = forReplacement,
+        askAtLaunchButtonText = context.getString(
+            if (isSaved && isAskedAtLaunch) R.string.button_text_counter_ask_at_launch_enabled
+            else R.string.button_text_counter_ask_at_launch
+        ),
+        askAtLaunchEnabled = isSaved,
     )
 }
+
+/** Counter names of the saved scenario, and the ones of them with a launch menu item. */
+private data class LaunchOptionStates(
+    val savedCounterNames: Set<String> = emptySet(),
+    val askedCounterNames: Set<String> = emptySet(),
+)
 
 private fun Context.getDescription(referencesCount: Int, isExpanded: Boolean, startingValue: Double): String =
     if (isExpanded) {

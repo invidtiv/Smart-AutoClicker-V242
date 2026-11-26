@@ -47,5 +47,8 @@ data class CounterUiItem(
     val readByButtonIsEmpty: Boolean,
     val deleteButtonText: String,
     val deleteButtonEnabled: Boolean,
+    val askAtLaunchButtonText: String,
+    /** False while the counter only exists in the edition: it must be saved before being asked at launch. */
+    val askAtLaunchEnabled: Boolean,
 )
 
