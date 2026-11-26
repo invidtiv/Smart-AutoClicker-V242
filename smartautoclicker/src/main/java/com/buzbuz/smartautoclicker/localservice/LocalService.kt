@@ -188,13 +188,13 @@ class LocalService(
      * starts the detection (ignored by the engine if it is not in RECORDING state), for a Dumb scenario it starts the
      * actions execution. It is safe to call at any time: it is ignored if nothing is loaded or if already running.
      */
-    override fun startDetection() {
+    override fun startDetection(optionValues: Map<String, Double>) {
         if (!isStarted) return
         serviceScope.launch {
             // Loading is delayed in startSmartScenario/startDumbScenario; wait for it before playing.
             startJob?.join()
             if (!isStarted) return@launch
-            play()
+            play(optionValues)
         }
     }
 
@@ -233,11 +233,11 @@ class LocalService(
         return overlayManager.propagateKeyEvent(event)
     }
 
-    private fun play() {
+    private fun play(optionValues: Map<String, Double> = emptyMap()) {
         serviceScope.launch {
             if (state.isSmartLoaded && !smartProcessingRepository.isRunning()) {
-                if (shouldStartPaywall()) startPaywall()
-                else startSmartScenario()
+                if (shouldStartPaywall()) startPaywall(optionValues)
+                else startSmartScenario(optionValues)
             } else if (!state.isSmartLoaded && !dumbEngine.isRunning.value) {
                 dumbEngine.startDumbScenario()
             }
@@ -257,25 +257,26 @@ class LocalService(
         revenueRepository.userBillingState.value == UserBillingState.AD_REQUESTED &&
                 !tutorialRepository.isTutorialStarted()
 
-    private fun startPaywall() {
+    private fun startPaywall(optionValues: Map<String, Double> = emptyMap()) {
         context.getRevenueNavigator().startPaywallActivity(context)
 
         paywallResultJob = revenueRepository.paywallFinished
             .take(1)
             .onEach {
-                if (revenueRepository.userBillingState.value != UserBillingState.AD_REQUESTED) startSmartScenario()
+                if (revenueRepository.userBillingState.value != UserBillingState.AD_REQUESTED) startSmartScenario(optionValues)
                 paywallResultJob = null
             }
             .launchIn(serviceScope)
     }
 
-    private fun startSmartScenario() {
+    private fun startSmartScenario(optionValues: Map<String, Double> = emptyMap()) {
         serviceScope.launch {
             smartProcessingRepository.startDetection(
                 context = context,
                 autoStopDuration = revenueRepository.consumeTrial(),
                 liveDebugging = debuggingRepository.isDebugViewEnabled(),
                 generateReport = debuggingRepository.isDebugReportEnabled(),
+                optionValues = optionValues,
             )
         }
     }

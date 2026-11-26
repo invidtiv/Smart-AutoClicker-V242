@@ -38,6 +38,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.processing.data.DetectorEngine
 import com.buzbuz.smartautoclicker.core.processing.data.DetectorState
+import com.buzbuz.smartautoclicker.core.processing.data.assembly.RunAssembler
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import com.buzbuz.smartautoclicker.core.processing.domain.model.toDetectionState
 import com.buzbuz.smartautoclicker.core.processing.domain.trying.ActionTry
@@ -77,6 +78,7 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
     @Dispatcher(Main) mainDispatcher: CoroutineDispatcher,
     @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
     private val scenarioRepository: IRepository,
+    private val runAssembler: RunAssembler,
     private val detectorEngine: DetectorEngine,
 ): SmartProcessingRepository {
 
@@ -156,19 +158,22 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun startDetection(context: Context, liveDebugging: Boolean, generateReport: Boolean, autoStopDuration: Duration?) {
+    override suspend fun startDetection(
+        context: Context,
+        liveDebugging: Boolean,
+        generateReport: Boolean,
+        autoStopDuration: Duration?,
+        optionValues: Map<String, Double>,
+    ) {
         val id = scenarioId.value?.databaseId ?: return
-        val scenario = scenarioRepository.getScenario(id) ?: return
-        val events = scenarioRepository.getScreenEvents(id)
-        val triggerEvents = scenarioRepository.getTriggerEvents(id)
-        val counters = scenarioRepository.getCounters(id)
+        val run = runAssembler.assemble(id, optionValues) ?: return
 
         detectorEngine.startDetection(
             context = context,
-            scenario = scenario,
-            screenEvents = events,
-            triggerEvents = triggerEvents,
-            counters = counters,
+            scenario = run.scenario,
+            screenEvents = run.screenEvents,
+            triggerEvents = run.triggerEvents,
+            counters = run.counters,
             liveDebugging = liveDebugging,
             generateReport = generateReport,
         )
