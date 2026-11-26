@@ -60,6 +60,7 @@ internal class Repository @Inject internal constructor(
     @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
     private val dataSource: ScenarioDataSource,
     private val bitmapRepository: BitmapRepository,
+    private val extensionsRepository: ScenarioExtensionsRepository,
 ): IRepository {
 
     private val coroutineScopeIo: CoroutineScope =
@@ -143,10 +144,14 @@ internal class Repository @Inject internal constructor(
         dataSource.getEventName(eventId.databaseId)
 
     override suspend fun addScenario(scenario: Scenario): Long =
-        dataSource.addScenario(scenario)
+        dataSource.addScenario(scenario).also { newId ->
+            extensionsRepository.linkPendingIncludes(scenario.name, newId)
+        }
 
-    override suspend fun deleteScenario(scenarioId: Identifier): Unit =
+    override suspend fun deleteScenario(scenarioId: Identifier) {
         dataSource.deleteScenario(scenarioId, ::clearRemovedConditionsBitmaps)
+        extensionsRepository.onScenarioDeleted(scenarioId.databaseId)
+    }
 
     override suspend fun markAsUsed(scenarioId: Identifier) {
         dataSource.markAsUsed(scenarioId.databaseId)
@@ -155,6 +160,7 @@ internal class Repository @Inject internal constructor(
     override suspend fun addScenarioCopy(completeScenario: CompleteScenario): Long? {
         val (scenario, events, counters) = completeScenario.toDomain(cleanIds = true)
         return dataSource.addCompleteScenario(scenario, events, counters, ::clearRemovedConditionsBitmaps)
+            ?.also { newId -> extensionsRepository.linkPendingIncludes(scenario.name, newId) }
     }
 
     override fun addScenarioCopy(scenarioId: Long, copyName: String, onCopyCompleted: (Boolean) -> Unit) {
@@ -164,7 +170,13 @@ internal class Repository @Inject internal constructor(
                 return@launch
             }
 
-            dataSource.addCompleteScenario(scenario.copy(name = copyName), events, counters, ::clearRemovedConditionsBitmaps)
+            val newId = dataSource.addCompleteScenario(
+                scenario.copy(name = copyName), events, counters, ::clearRemovedConditionsBitmaps,
+            )
+            if (newId != null) {
+                extensionsRepository.onScenarioCopied(scenarioId, newId)
+                extensionsRepository.linkPendingIncludes(copyName, newId)
+            }
             onCopyCompleted(true)
         }
     }

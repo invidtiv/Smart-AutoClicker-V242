@@ -79,12 +79,14 @@ class RepositoryTests {
         mockWhen(mockDatabase.conditionDao()).thenReturn(mockConditionDao)
 
         val dataSource = ScenarioDataSource(mockDatabase)
-        repository = Repository(UnconfinedTestDispatcher(), dataSource, mockBitmapManager)
+        repository = Repository(UnconfinedTestDispatcher(), dataSource, mockBitmapManager, io.mockk.mockk<ScenarioExtensionsRepository>(relaxed = true))
         clearInvocations(mockScenarioDao, mockEventDao, mockConditionDao)
     }
 
     @Test
     fun createScenario() = runTest {
+        // The new id is now consumed by the extensions hook, an unstubbed mock would return null.
+        mockWhen(mockScenarioDao.add(ScenarioTestsData.getNewScenarioEntity())).thenReturn(ScenarioTestsData.SCENARIO_ID)
         repository.addScenario(ScenarioTestsData.getNewScenario())
         verify(mockScenarioDao).add(ScenarioTestsData.getNewScenarioEntity())
         Unit

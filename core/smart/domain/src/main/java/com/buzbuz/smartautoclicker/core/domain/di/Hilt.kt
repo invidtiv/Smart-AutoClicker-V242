@@ -19,8 +19,11 @@ package com.buzbuz.smartautoclicker.core.domain.di
 import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.IO
 import com.buzbuz.smartautoclicker.core.bitmaps.BitmapRepository
+import com.buzbuz.smartautoclicker.core.database.fork.ForkExtensionsDao
 import com.buzbuz.smartautoclicker.core.domain.IRepository
 import com.buzbuz.smartautoclicker.core.domain.Repository
+import com.buzbuz.smartautoclicker.core.domain.ScenarioExtensionsRepository
+import com.buzbuz.smartautoclicker.core.domain.ScenarioExtensionsRepositoryImpl
 import com.buzbuz.smartautoclicker.core.domain.data.ScenarioDataSource
 
 import dagger.Module
@@ -41,5 +44,13 @@ object RepositoryHiltModule {
         @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
         dataSource: ScenarioDataSource,
         bitmapManager: BitmapRepository,
-    ): IRepository = Repository(ioDispatcher, dataSource, bitmapManager)
+        extensionsRepository: ScenarioExtensionsRepository,
+    ): IRepository = Repository(ioDispatcher, dataSource, bitmapManager, extensionsRepository)
+
+    @Provides
+    @Singleton
+    internal fun providesScenarioExtensionsRepository(
+        dao: ForkExtensionsDao,
+        dataSource: ScenarioDataSource,
+    ): ScenarioExtensionsRepository = ScenarioExtensionsRepositoryImpl(dao, dataSource)
 }
