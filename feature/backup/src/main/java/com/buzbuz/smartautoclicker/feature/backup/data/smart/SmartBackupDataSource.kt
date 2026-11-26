@@ -73,13 +73,32 @@ internal class SmartBackupDataSource(
     override fun getBackupFileName(scenario: CompleteScenario): String =
         scenario.scenarioBackupFileName()
 
-    override fun createBackupFromScenario(scenario: CompleteScenario, screenSize: Point): ScenarioBackup =
-        ScenarioBackup(
+    /**
+     * Menu and includes of the scenarios valid after [verifyExtractedScenarios]. Same order as
+     * [validBackups]: an entry is appended exactly when the scenario of the same position is accepted.
+     */
+    private val _validExtras: MutableList<ScenarioBackupExtras> = mutableListOf()
+    val validExtras: List<ScenarioBackupExtras> = _validExtras
+
+    /** Menu and includes to write for the exported scenarios, by scenario database id. */
+    private var exportExtras: Map<Long, ScenarioBackupExtras> = emptyMap()
+
+    /** Sets the menu and includes written beside the exported scenarios. Cleared by [reset]. */
+    fun setExportExtras(extras: Map<Long, ScenarioBackupExtras>) {
+        exportExtras = extras
+    }
+
+    override fun createBackupFromScenario(scenario: CompleteScenario, screenSize: Point): ScenarioBackup {
+        val extras = exportExtras[scenario.scenario.id]
+        return ScenarioBackup(
             scenario = scenario,
             screenWidth = screenSize.x,
             screenHeight = screenSize.y,
             version = DATABASE_VERSION,
+            menu = extras?.menu ?: emptyList(),
+            includes = extras?.includes ?: emptyList(),
         )
+    }
 
     override fun verifyExtractedBackup(backup: ScenarioBackup, screenSize: Point): CompleteScenario? {
         Log.i(TAG, "Verifying smart scenario ${backup.scenario.scenario.id}")
@@ -128,12 +147,15 @@ internal class SmartBackupDataSource(
         }
 
         Log.i(TAG, "Smart scenario is valid, has warnings: $screenCompatWarning")
+        _validExtras.add(ScenarioBackupExtras(menu = backup.menu, includes = backup.includes))
         return backup.scenario
     }
 
     override fun reset() {
         super.reset()
         screenCompatWarning = false
+        _validExtras.clear()
+        exportExtras = emptyMap()
     }
 
     private fun ConditionEntity.isScreenCondition(): Boolean =

@@ -34,8 +34,18 @@ sealed class Backup {
      * @param successCount the number of scenario successfully imported/exported.
      * @param failureCount the number of failed import/export.
      * @param compatWarning true if the screen size of an imported scenario is different than this device screen size.
+     * @param reusedModules names of the existing scenarios reused as modules instead of importing the zip copy.
+     * @param unresolvedIncludes names of the modules included by an imported scenario that don't exist (yet).
+     * @param extensionWarningCount number of imported scenarios whose menu or includes could not be restored.
      */
-    data class Completed(val successCount: Int, val failureCount: Int, val compatWarning: Boolean) : Backup()
+    data class Completed(
+        val successCount: Int,
+        val failureCount: Int,
+        val compatWarning: Boolean,
+        val reusedModules: List<String> = emptyList(),
+        val unresolvedIncludes: List<String> = emptyList(),
+        val extensionWarningCount: Int = 0,
+    ) : Backup()
 
     /** The backup has encountered an error and has stopped. */
     data object Error : Backup()
