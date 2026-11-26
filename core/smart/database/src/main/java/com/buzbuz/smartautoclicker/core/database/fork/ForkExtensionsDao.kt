@@ -44,6 +44,9 @@ interface ForkExtensionsDao {
         insertIncludes(includes)
     }
 
+    @Query("UPDATE $SCENARIO_INCLUDE_TABLE SET module_name = :moduleName WHERE module_scenario_id = :moduleId")
+    suspend fun renameModule(moduleId: Long, moduleName: String)
+
     @Query("UPDATE $SCENARIO_INCLUDE_TABLE SET module_scenario_id = NULL WHERE module_scenario_id = :moduleId")
     suspend fun unlinkModule(moduleId: Long)
 

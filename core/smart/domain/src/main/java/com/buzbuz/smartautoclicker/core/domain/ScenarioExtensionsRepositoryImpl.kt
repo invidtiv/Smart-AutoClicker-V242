@@ -58,9 +58,10 @@ internal class ScenarioExtensionsRepositoryImpl @Inject constructor(
         values.forEach { (counterName, value) -> dao.setLastValue(scenarioId, counterName, value) }
     }
 
-    override suspend fun onScenarioDeleted(scenarioId: Long) {
+    override suspend fun onScenarioDeleted(scenarioId: Long, scenarioName: String?) {
         dao.deleteIncludesOfHost(scenarioId)
         dao.deleteMenuItems(scenarioId)
+        if (scenarioName != null) dao.renameModule(scenarioId, scenarioName)
         dao.unlinkModule(scenarioId)
     }
 

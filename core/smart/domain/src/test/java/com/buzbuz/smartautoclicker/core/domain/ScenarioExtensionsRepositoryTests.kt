@@ -111,11 +111,21 @@ class ScenarioExtensionsRepositoryTests {
 
     @Test
     fun onScenarioDeleted_deletes_own_rows_and_unlinks_as_module() = runTest {
-        repository.onScenarioDeleted(7)
+        repository.onScenarioDeleted(7, "Mod")
 
         coVerify { dao.deleteIncludesOfHost(7) }
         coVerify { dao.deleteMenuItems(7) }
         coVerify { dao.unlinkModule(7) }
+    }
+
+    @Test
+    fun onScenarioDeleted_refreshes_module_name_before_unlink() = runTest {
+        repository.onScenarioDeleted(7, "Renamed")
+
+        coVerifyOrder {
+            dao.renameModule(7, "Renamed")
+            dao.unlinkModule(7)
+        }
     }
 
     @Test

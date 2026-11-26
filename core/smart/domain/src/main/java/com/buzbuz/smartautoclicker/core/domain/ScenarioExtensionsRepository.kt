@@ -39,7 +39,8 @@ interface ScenarioExtensionsRepository {
     /** Sets the last value of the menu items bound to the given counters. */
     suspend fun rememberAnswers(scenarioId: Long, values: Map<String, Double>)
 
-    suspend fun onScenarioDeleted(scenarioId: Long)
+    /** [scenarioName] is the current name of the deleted scenario, used to refresh the includes that point at it. */
+    suspend fun onScenarioDeleted(scenarioId: Long, scenarioName: String?)
     suspend fun onScenarioCopied(sourceScenarioId: Long, newScenarioId: Long)
     suspend fun linkPendingIncludes(moduleName: String, moduleScenarioId: Long)
 }

@@ -104,6 +104,18 @@ class ForkExtensionsDaoTests {
     }
 
     @Test
+    fun renameModule_updates_only_rows_linked_to_that_module() = runBlocking {
+        dao.replaceIncludes(1, listOf(include(1, 10, "a", 0), include(1, 11, "b", 1), include(1, null, "a", 2)))
+
+        dao.renameModule(10, "renamed")
+
+        val result = dao.getIncludes(1)
+        assertEquals("renamed", result[0].moduleName)
+        assertEquals("b", result[1].moduleName)
+        assertEquals("a", result[2].moduleName)
+    }
+
+    @Test
     fun linkPendingIncludes_links_only_null_rows_with_that_name() = runBlocking {
         dao.replaceIncludes(1, listOf(include(1, null, "a", 0), include(1, null, "b", 1), include(1, 99, "a", 2)))
 
