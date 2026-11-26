@@ -20,6 +20,7 @@ import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.util.Log
 import android.view.KeyEvent
 
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
@@ -53,6 +54,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+
+private const val TAG = "LocalService"
 
 class LocalService(
     private val context: Context,
@@ -211,6 +214,9 @@ class LocalService(
         if (!isStarted) return
         state = LocalServiceState(isStarted = false, isSmartLoaded = false)
 
+        paywallResultJob?.cancel()
+        paywallResultJob = null
+
         serviceScope.launch {
             startJob?.join()
             startJob = null
@@ -239,7 +245,10 @@ class LocalService(
                 if (shouldStartPaywall()) startPaywall(optionValues)
                 else startSmartScenario(optionValues)
             } else if (!state.isSmartLoaded && !dumbEngine.isRunning.value) {
+                if (optionValues.isNotEmpty()) Log.i(TAG, "Option values ignored: a Dumb scenario is loaded")
                 dumbEngine.startDumbScenario()
+            } else if (optionValues.isNotEmpty()) {
+                Log.i(TAG, "Option values ignored: the scenario is already running")
             }
         }
     }
@@ -258,9 +267,13 @@ class LocalService(
                 !tutorialRepository.isTutorialStarted()
 
     private fun startPaywall(optionValues: Map<String, Double> = emptyMap()) {
+        // A listener from an earlier request must not start a run with its own option values later.
+        paywallResultJob?.cancel()
+        paywallResultJob = null
+
         context.getRevenueNavigator().startPaywallActivity(context)
 
-        paywallResultJob = revenueRepository.paywallFinished
+        paywallResultJob =revenueRepository.paywallFinished
             .take(1)
             .onEach {
                 if (revenueRepository.userBillingState.value != UserBillingState.AD_REQUESTED) startSmartScenario(optionValues)

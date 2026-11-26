@@ -29,26 +29,31 @@ internal fun Intent.readOptionValues(): Map<String, Double> {
     val result = mutableMapOf<String, Double>()
 
     try {
-        val extras = extras ?: return emptyMap()
+        val bundle = extras ?: return emptyMap()
 
-        for (key in extras.keySet()) {
+        for (key in bundle.keySet()) {
             if (!key.startsWith(OPTION_EXTRA_PREFIX)) continue
 
-            val name = key.removePrefix(OPTION_EXTRA_PREFIX)
-            @Suppress("DEPRECATION")
-            val value = when (val raw = extras.get(key)) {
-                is Number -> raw.toDouble()
-                is Boolean -> if (raw) 1.0 else 0.0
-                is String -> raw.trim().toDoubleOrNull()
-                else -> null
-            }
+            try {
+                val name = key.removePrefix(OPTION_EXTRA_PREFIX)
+                @Suppress("DEPRECATION")
+                val value = when (val raw = bundle.get(key)) {
+                    is Number -> raw.toDouble()
+                    is Boolean -> if (raw) 1.0 else 0.0
+                    is String -> raw.trim().toDoubleOrNull()
+                    else -> null
+                }
 
-            if (name.isEmpty() || value == null || !value.isFinite()) {
-                Log.w(TAG, "Ignoring option extra '$key': not a counter name with a finite numeric value")
-                continue
-            }
+                if (name.isEmpty() || value == null || !value.isFinite()) {
+                    Log.w(TAG, "Ignoring option extra '$key': not a counter name with a finite numeric value")
+                    continue
+                }
 
-            result[name] = value
+                result[name] = value
+            } catch (ex: Exception) {
+                // One unreadable extra must not discard the valid ones.
+                Log.w(TAG, "Can't read option extra '$key', ignoring it", ex)
+            }
         }
     } catch (ex: Exception) {
         // Malformed or unparcelable extras must never break the play request.

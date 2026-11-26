@@ -84,6 +84,12 @@ class ScenarioOptionExtrasTests {
     }
 
     @Test
+    fun valid_extras_survive_invalid_ones() {
+        val intent = Intent().putExtra("opt.a", 1f).putExtra("opt.x", "hello").putExtra("opt.b", 2)
+        assertEquals(mapOf("a" to 1.0, "b" to 2.0), intent.readOptionValues())
+    }
+
+    @Test
     fun dotted_counter_name_is_kept() {
         val intent = Intent().putExtra("opt.opt.building", 3f)
         assertEquals(mapOf("opt.building" to 3.0), intent.readOptionValues())

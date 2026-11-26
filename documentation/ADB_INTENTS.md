@@ -57,7 +57,7 @@ adb -s <serial> shell am broadcast -a com.buzbuz.smartautoclicker.action.STOP_SC
 
 ### `PLAY_SCENARIO` start values
 
-Extras named `opt.<counterName>` set the starting value of that counter for this run only; nothing is stored. Accepted types are `--ef`, `--ei`, `--el`, `--ez` (true is 1, false is 0) and numeric `--es`. Unknown counter names and non-numeric values are ignored and logged. They have no effect if the scenario is already running or is a Dumb scenario.
+Extras named `opt.<counterName>` set the starting value of that counter for this run only; nothing is stored. Accepted types are `--ef`, `--ei`, `--el`, `--ez` (true is 1, false is 0) and numeric `--es`. Unknown counter names and non-numeric values are ignored and logged. Option extras have no effect (and are logged as ignored) if the scenario is already running or is a Dumb scenario. Counter names are case-sensitive; a name containing spaces must be quoted for `adb shell`. `--ef` sends a 32-bit float, so use `--ei`/`--el` for whole numbers, or a numeric `--es` when a fractional value must be exact. Send one `PLAY_SCENARIO` per run: two sent in quick succession with different values race and only one applies.
 
 ```text
 adb -s <serial> shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO --ef opt.ads 1 --ef opt.building 3 -p com.buzbuz.smartautoclicker.debug
