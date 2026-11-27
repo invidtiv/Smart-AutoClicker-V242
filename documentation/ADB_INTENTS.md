@@ -35,8 +35,22 @@ adb -s <serial> shell am broadcast -a com.buzbuz.smartautoclicker.action.GET_STA
 
 Fields:
 
-- `LIST_SCENARIOS`: `count`, then `scenarios[]` with `id` (Long), `name` (String), `type` (`smart`/`dumb`).
+- `LIST_SCENARIOS`: `count`, then `scenarios[]` with `id` (Long), `name` (String), `type` (`smart`/`dumb`). Each `smart` scenario also has two arrays, `menu` and `includes`, described below. `dumb` scenarios have neither.
 - `GET_STATUS`: `serviceRunning` (accessibility service bound), `scenarioLoaded` (overlay loaded), `scenarioId`, `scenarioName`, `scenarioType` (`smart`/`dumb`/`null`), `detecting` (Smart detection or Dumb execution running).
+
+### `menu` and `includes` of a Smart scenario
+
+`menu` lists the counters the script asks for at launch ("Ask at launch"), in menu order. Each entry has `counter` (counter name, the name to use in `opt.<counter>`), `label` (the question), `type` (`SWITCH`, `CHOICE` or `NUMBER`), `options` (array of `{label, value}`, always present, empty unless `type` is `CHOICE`), `min` and `max` (numbers, only set for a `NUMBER` that has a limit, otherwise `null`) and `default` (the counter's own start value). An entry whose counter no longer exists is left out. A number that is not finite is written as `null`.
+
+`includes` lists the modules the script includes, in load order. Each entry has `module` (the module script name), `resolved` (`false` when no script of that name exists yet: the script then refuses to start), `callCounter` (name of the counter that calls the module, or `null` when the module simply runs with the script) and `pauseHost` (whether a call pauses the script's own events).
+
+If reading the menu or includes of one scenario fails, that scenario is listed with both arrays empty (the error is logged) and the other scenarios are not affected.
+
+```text
+Broadcast completed: result=0, data="{"count":2,"scenarios":[{"id":1,"name":"Farm","type":"smart","menu":[{"counter":"ads","label":"Watch ads","type":"SWITCH","options":[],"min":null,"max":null,"default":1},{"counter":"building","label":"Building","type":"CHOICE","options":[{"label":"Farm","value":1},{"label":"Mine","value":2}],"min":null,"max":null,"default":1},{"counter":"loops","label":"Loops","type":"NUMBER","options":[],"min":1,"max":50,"default":20}],"includes":[{"module":"Ads","resolved":true,"callCounter":"ad.run","pauseHost":true}]},{"id":2,"name":"Click","type":"dumb"}]}"
+```
+
+Read `LIST_SCENARIOS` to find which `opt.<counter>` extras a script understands. The author guide is [MODULES_AND_LAUNCH_MENU.md](./MODULES_AND_LAUNCH_MENU.md).
 
 ## Two-step flow
 
@@ -62,6 +76,8 @@ Extras named `opt.<counterName>` set the starting value of that counter for this
 ```text
 adb -s <serial> shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO --ef opt.ads 1 --ef opt.building 3 -p com.buzbuz.smartautoclicker.debug
 ```
+
+The `opt.<counter>` extras can set the counters that the `menu` of `LIST_SCENARIOS` lists, and any other counter of the script or of its modules. They take precedence over the last answer and the default. The launch menu is never shown for `PLAY_SCENARIO`, and the values sent over ADB are not remembered as the last answers of the menu: a later play from the overlay shows the menu with the answers it had before.
 
 ## `START_SCENARIO`
 

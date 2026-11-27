@@ -22,12 +22,14 @@ import android.content.Intent
 import android.util.Log
 
 import com.buzbuz.smartautoclicker.core.domain.IRepository
+import com.buzbuz.smartautoclicker.core.domain.ScenarioExtensionsRepository
 import com.buzbuz.smartautoclicker.core.dumb.domain.IDumbRepository
 import com.buzbuz.smartautoclicker.core.dumb.engine.DumbEngine
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
 import com.buzbuz.smartautoclicker.core.common.accessibility.domain.LocalAccessibilityServiceConnection
 
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,6 +68,7 @@ class ScenarioQueryReceiver : BroadcastReceiver() {
     }
 
     @Inject lateinit var smartRepository: IRepository
+    @Inject lateinit var extensionsRepository: ScenarioExtensionsRepository
     @Inject lateinit var dumbRepository: IDumbRepository
     @Inject lateinit var smartProcessingRepository: SmartProcessingRepository
     @Inject lateinit var localServiceConnection: LocalAccessibilityServiceConnection
@@ -105,12 +108,29 @@ class ScenarioQueryReceiver : BroadcastReceiver() {
 
         val scenarios = JSONArray()
         smartScenarios.forEach { scenario ->
-            scenarios.put(
-                JSONObject()
-                    .put("id", scenario.id.databaseId)
-                    .put("name", scenario.name)
-                    .put("type", "smart")
-            )
+            val scenarioJson = JSONObject()
+                .put("id", scenario.id.databaseId)
+                .put("name", scenario.name)
+                .put("type", "smart")
+
+            // A failure reading the menu and includes of one scenario must not break the whole answer
+            val extensions = try {
+                buildScenarioExtensionsJson(
+                    menu = extensionsRepository.getMenuItems(scenario.id.databaseId),
+                    includes = extensionsRepository.getIncludes(scenario.id.databaseId),
+                    counters = smartRepository.getCounters(scenario.id.databaseId),
+                )
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.e(TAG, "Can't read the menu and includes of scenario ${scenario.id.databaseId}", ex)
+                JSONObject().put("menu", JSONArray()).put("includes", JSONArray())
+            }
+
+            scenarioJson
+                .put("menu", extensions.getJSONArray("menu"))
+                .put("includes", extensions.getJSONArray("includes"))
+            scenarios.put(scenarioJson)
         }
         dumbScenarios.forEach { scenario ->
             scenarios.put(
