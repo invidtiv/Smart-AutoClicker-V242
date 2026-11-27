@@ -162,6 +162,8 @@ class ScenarioBackupExtensionsTests {
 
     // ---- Import planner
 
+    private val HOST_ID = 100L
+
     private fun inc(name: String) = BackupInclude(moduleName = name, position = 0)
 
     @Test
@@ -179,7 +181,7 @@ class ScenarioBackupExtensionsTests {
         assertEquals(listOf(0), plan.insertOrder)
         assertEquals(listOf("login"), plan.reusedModuleNames)
         // Most recently created existing one (highest id) is used
-        assertEquals(9L, plan.resolve(listOf(inc("login")), emptyMap()).single().second)
+        assertEquals(9L, plan.resolve(HOST_ID, listOf(inc("login")), emptyMap()).single().second)
     }
 
     @Test
@@ -193,7 +195,7 @@ class ScenarioBackupExtensionsTests {
         // Modules (no includes) are inserted before hosts
         assertEquals(listOf(1, 0), plan.insertOrder)
         assertTrue(plan.reusedIndexes.isEmpty())
-        assertEquals(42L, plan.resolve(listOf(inc("login")), mapOf("login" to 42L)).single().second)
+        assertEquals(42L, plan.resolve(HOST_ID, listOf(inc("login")), mapOf("login" to 42L)).single().second)
     }
 
     @Test
@@ -203,7 +205,7 @@ class ScenarioBackupExtensionsTests {
             listOf(ImportCandidate("a", emptyList())),
             listOf(ExistingScenario(3, "a")),
         )
-        assertEquals(7L, plan.resolve(listOf(inc("a")), mapOf("a" to 7L)).single().second)
+        assertEquals(7L, plan.resolve(HOST_ID, listOf(inc("a")), mapOf("a" to 7L)).single().second)
     }
 
     @Test
@@ -211,9 +213,21 @@ class ScenarioBackupExtensionsTests {
         val candidates = listOf(ImportCandidate("host", listOf(inc("ghost"))))
         val plan = BackupImportPlanner.plan(candidates, emptyList())
 
-        val resolved = plan.resolve(candidates[0].includes, emptyMap()).single()
+        val resolved = plan.resolve(HOST_ID, candidates[0].includes, emptyMap()).single()
         assertNull(resolved.second)
         assertEquals("ghost", resolved.first.moduleName)
+    }
+
+    @Test
+    fun include_naming_the_host_itself_is_not_linked_to_the_host() {
+        val candidates = listOf(ImportCandidate("host", listOf(inc("host"))))
+        val plan = BackupImportPlanner.plan(candidates, listOf(ExistingScenario(3, "host")))
+
+        // The host was just inserted with HOST_ID, under its own name: the include must not point at it.
+        assertEquals(3L, plan.resolve(HOST_ID, candidates[0].includes, mapOf("host" to HOST_ID)).single().second)
+
+        val alone = BackupImportPlanner.plan(candidates, emptyList())
+        assertNull(alone.resolve(HOST_ID, candidates[0].includes, mapOf("host" to HOST_ID)).single().second)
     }
 
     @Test

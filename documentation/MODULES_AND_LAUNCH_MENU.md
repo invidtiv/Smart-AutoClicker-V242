@@ -43,7 +43,7 @@ The value becomes the starting value of the counter before the first event is pr
 
 ### Value precedence
 
-For every counter, the start value is the first of these that exists:
+For every counter of the host, the start value is the first of these that exists:
 
 1. an option value passed to the start (from ADB, or from the launch menu answers),
 2. the last answer saved from the launch menu,
@@ -51,9 +51,11 @@ For every counter, the start value is the first of these that exists:
 
 Values that are not finite numbers are ignored.
 
+A counter that only a module declares (not the host) takes an ADB option value if there is one, else its own start value. The menu answers and the last answers never apply to it.
+
 ### When the menu shows, and when it does not
 
-The menu shows when you press the play button of the floating menu and the loaded script has at least one menu item that can be shown. It shows on every play, pre-filled with the last answers (or the defaults). **Start** saves all the answers as the new last answers and starts the script with them. **Cancel** starts nothing and saves nothing.
+The menu shows when you press the play button of the floating menu and the loaded script has at least one menu item that can be shown. It shows on every play, pre-filled with the last answers (or the defaults). **Start** saves all the answers as the new last answers and starts the script with them. The answers are saved before the start check, so they stay saved even if the start then fails (for example because a module is missing). **Cancel** starts nothing and saves nothing.
 
 An item is not shown when its counter no longer exists in the saved script, or when it is a Choice without options. If no item remains, play starts the script directly.
 
@@ -63,7 +65,7 @@ The menu does not show:
 - for `PLAY_SCENARIO` sent over ADB (see [ADB](#adb)),
 - while the script is already running (play then stops it).
 
-In those cases the script starts with the last answers, or the defaults when there are none.
+In those cases the script starts with the last answers, or the defaults when there are none. An answer remembered by the menu is applied as is, even if the range or the options of the menu changed since.
 
 ## Modules
 
@@ -91,13 +93,15 @@ Counters are shared by name between the script (the host) and all its modules. W
 
 The menu answers apply to the counters of the host only. To set a counter that belongs to a module from the menu, declare a counter with the same name in the host and mark that one "Ask at launch".
 
-In the editors, the counter pickers of the Change Counter action, the counter condition and the counter list also offer the counters of the included modules, shown with the module name. The coordinate, notification and text pickers list the host counters only (see [Known limits](#known-limits)).
+In the editors, the counter pickers of the Change Counter action, the counter condition and the counter selection also offer the counters of the included modules, shown with the module name. The coordinate, notification and text pickers list the host counters only (see [Known limits](#known-limits)).
 
 ### Event order
 
 The events of the host come first. Screen events of the modules follow, module after module in the order of the Modules list, each module keeping the order of its own events. Screen events are checked in that order, so a host event wins over a module event when both could act in the same pass. Trigger events of the modules are added after the host's.
 
 A script with no enabled event of its own can still be started if it has at least one included module.
+
+A run whose merged events (host and loaded modules) have none enabled stops on its first frame. This happens when no "load only when" condition matches, or when every loaded module has a call counter whose start value is 0 and the host has no enabled event.
 
 ## Calling a module
 
@@ -110,6 +114,7 @@ By default a module simply runs next to the host with its own "enabled on start"
 - When the counter goes back to 0, the module returns.
 - With a call counter, every event of the module is disabled at start, except that the events the module marked "enabled on start" are remembered as its **entry events**. A call enables the entry events. The rest of the module is switched on by the module's own events.
 - The host usually calls with a Change Counter action. The module's last event normally returns it with a Change Counter action that sets the counter to 0.
+- A called module with no event enabled on start has no entry event: it returns immediately.
 
 ### Worked example
 
@@ -124,7 +129,7 @@ Run: the host event sets `ad.run` to 1. All other events are suspended and "Open
 
 ### Pause the host
 
-With **Pause this script while it runs** on (the default), a call disables every event outside the module, remembering which were enabled. When the module returns, that remembered set is enabled again. Changes made to a suspended event during the call (by the module's actions) only edit that remembered set. With the option off, the host keeps running while the module runs. Without a call counter the option is not available.
+With **Pause this script while it runs** on (the default), a call disables every event outside the module, remembering which were enabled. When the module returns, that remembered set is enabled again. The remaining actions of the event that makes the call still run. Changes made to a suspended event during the call (by the module's actions) only edit that remembered set. With the option off, the host keeps running while the module runs. Without a call counter the option is not available.
 
 ### Call at start
 
@@ -140,7 +145,7 @@ The Enable all, Disable all and Toggle all options of a Toggle Event action only
 
 ## Launcher scripts
 
-A launcher is a script with a menu and includes, and usually no events of its own. Give each include no call counter and set **Load only when**: pick a counter of the launcher and a value. The module is loaded at start only if that counter has that value at start (after the precedence above is applied). With **None**, the module always loads. A loaded module without a call counter runs with its own enabled-on-start flags.
+A launcher is a script with a menu and includes, and usually no events of its own. If nothing is enabled once the modules are loaded (no "load only when" matches, or every loaded module has a call counter starting at 0 and the launcher has no enabled event), the run stops on its first frame. Give each include no call counter and set **Load only when**: pick a counter of the launcher and a value. The module is loaded at start only if that counter has that value at start (after the precedence above is applied). With **None**, the module always loads. A loaded module without a call counter runs with its own enabled-on-start flags.
 
 Example: a Choice "Build" on the counter `build` with options B1 = 1, B3 = 3, B5 = 5, and three modules "Build B1", "Build B3", "Build B5", each loaded only when `build` equals 1, 3 or 5. The player picks a build and presses Start; only that script's events are loaded. After a stop the launcher is played again from the start and the menu shows again.
 
@@ -161,6 +166,7 @@ A stock build of this app (without this feature) still imports these files and d
 
 Includes refer to modules by script name. At import:
 
+- An include whose module is not in the zip is linked to an existing script of that name, if there is one.
 - If the zip carries a module and a script with that name already exists on the device, the existing script is **reused**: the copy in the zip is not imported, and nothing is overwritten. The import result names the reused modules. This applies to scripts of the zip that another script of the zip includes.
 - If several existing scripts share the name, the most recently created one is used.
 - Otherwise the scripts of the zip are imported (modules before the scripts that include something) and the includes are linked to them.
@@ -193,12 +199,15 @@ The `opt.<counter>` values apply to the counters of the host and to the counters
 
 - Only the overlay play button shows the menu. The notification play button and ADB start with the last answers or the defaults.
 - Only one module can hold the host pause at a time. A second paused call made meanwhile is ignored (and logged): reset its counter to 0 before calling it again.
-- Two modules that share one call counter are called, and return, together.
+- Two modules with "pause the host" on that share one call counter: only the first is called and holds the pause, the others are ignored (and logged). All of them return when the counter goes to 0. Modules with the pause off that share a counter are called together.
 - Menu and module settings are saved immediately by their own dialogs. Cancelling a script edit does not undo them.
-- Copying an action or a condition that uses a module counter into another script reports it as a missing counter.
+- Copying an action or a condition that uses a module counter, into this script or another one, reports it as a missing counter.
 - The coordinate, notification and text pickers list the host counters only.
-- A module captured at a different screen resolution than the host is not detected at run time. The existing import warning about screen size is the only guard.
+- A screen resolution mismatch between a module and the host is not detected. The existing import warning about screen size is the only guard.
 - The menu and the includes of a module are ignored: only the host's are used, and includes are followed one level deep.
 - A module with a call counter is disabled at start, so a module that is never called does nothing.
+- The debug report timeline does not show module events.
+- Renaming or deleting a counter hides its menu item until a counter with that name exists again.
+- A remembered last answer is applied as is on notification and ADB starts, even if the range or the options of the menu changed since.
 
 As of 2026-11-27 the dialogs described here have not yet been verified on a device.

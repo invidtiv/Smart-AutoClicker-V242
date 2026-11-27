@@ -65,8 +65,8 @@ class ModulesDialog : OverlayDialog(R.style.ScenarioConfigTheme) {
 
         modulesAdapter = ModulesAdapter(
             onConfigureClicked = { item -> debounceUserInteraction { showModuleConfigDialog(item) } },
-            onMoveUpClicked = { item -> debounceUserInteraction { viewModel.moveModuleUp(item.position) } },
-            onMoveDownClicked = { item -> debounceUserInteraction { viewModel.moveModuleDown(item.position) } },
+            onMoveUpClicked = { item -> debounceUserInteraction { viewModel.moveModuleUp(item.position, item.moduleScenarioId, item.name) } },
+            onMoveDownClicked = { item -> debounceUserInteraction { viewModel.moveModuleDown(item.position, item.moduleScenarioId, item.name) } },
             onRemoveClicked = { item -> debounceUserInteraction { showRemoveConfirmation(item) } },
         )
 
@@ -125,7 +125,7 @@ class ModulesDialog : OverlayDialog(R.style.ScenarioConfigTheme) {
 
     private fun showRemoveConfirmation(item: ModuleUiItem) {
         context.showDeleteConfirmationDialog {
-            viewModel.removeModule(item.position)
+            viewModel.removeModule(item.position, item.moduleScenarioId, item.name)
         }
     }
 

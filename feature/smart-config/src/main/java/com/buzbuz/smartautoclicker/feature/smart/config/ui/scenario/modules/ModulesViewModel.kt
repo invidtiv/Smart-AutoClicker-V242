@@ -78,14 +78,22 @@ class ModulesViewModel @Inject constructor(
         )
     }
 
-    fun removeModule(position: Int) = editIncludes { _, current ->
-        if (position !in current.indices) null
+    /**
+     * Remove the module at [position], only if it is still the one the user saw ([moduleScenarioId] and [moduleName]):
+     * the list may have changed between the click and the serialized edit.
+     */
+    fun removeModule(position: Int, moduleScenarioId: Long?, moduleName: String) = editIncludes { _, current ->
+        if (!current.isSameAt(position, moduleScenarioId, moduleName)) null
         else current.filterIndexed { index, _ -> index != position }
     }
 
-    fun moveModuleUp(position: Int) = editIncludes { _, current -> current.moved(position, -1) }
+    fun moveModuleUp(position: Int, moduleScenarioId: Long?, moduleName: String) = editIncludes { _, current ->
+        if (!current.isSameAt(position, moduleScenarioId, moduleName)) null else current.moved(position, -1)
+    }
 
-    fun moveModuleDown(position: Int) = editIncludes { _, current -> current.moved(position, 1) }
+    fun moveModuleDown(position: Int, moduleScenarioId: Long?, moduleName: String) = editIncludes { _, current ->
+        if (!current.isSameAt(position, moduleScenarioId, moduleName)) null else current.moved(position, 1)
+    }
 
     /**
      * Read the current includes, transform them and write the result with positions following the list order.
@@ -133,6 +141,9 @@ private fun toUiState(hostId: Long, includes: List<ScenarioInclude>, scenarios: 
             .map { scenario -> ModuleCandidate(scenarioId = scenario.id.databaseId, name = scenario.name) },
     )
 }
+
+private fun List<ScenarioInclude>.isSameAt(position: Int, moduleScenarioId: Long?, moduleName: String): Boolean =
+    getOrNull(position)?.let { it.moduleScenarioId == moduleScenarioId && it.moduleName == moduleName } == true
 
 private fun List<ScenarioInclude>.moved(position: Int, offset: Int): List<ScenarioInclude>? {
     val to = position + offset

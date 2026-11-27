@@ -178,8 +178,13 @@ class BackupRepository @Inject constructor(
      */
     private suspend fun importSmartScenarios(
         scenarios: List<CompleteScenario>,
-        extras: List<ScenarioBackupExtras>,
+        rawExtras: List<ScenarioBackupExtras>,
     ): SmartImportResult {
+        val extras = if (rawExtras.size == scenarios.size) rawExtras else {
+            Log.e(TAG, "Extras do not match the scenarios (${rawExtras.size} vs ${scenarios.size}), ignoring them")
+            scenarios.map { ScenarioBackupExtras(menu = emptyList(), includes = emptyList()) }
+        }
+
         val existing = try {
             smartRepository.scenarios.first().map { ExistingScenario(it.id.databaseId, it.name) }
         } catch (ex: CancellationException) {
@@ -216,7 +221,7 @@ class BackupRepository @Inject constructor(
             if (scenarioExtras.menu.isEmpty() && scenarioExtras.includes.isEmpty()) return@forEach
 
             try {
-                val resolved = plan.resolve(scenarioExtras.includes, insertedIdByName)
+                val resolved = plan.resolve(newId, scenarioExtras.includes, insertedIdByName)
                 extensionsRepository.setMenuItems(newId, scenarioExtras.menu.mapNotNull { it.toDomain(newId) })
                 extensionsRepository.setIncludes(newId, resolved.map { (include, moduleId) -> include.toDomain(newId, moduleId) })
                 resolved.filter { it.second == null }.forEach { unresolved.add(it.first.moduleName) }

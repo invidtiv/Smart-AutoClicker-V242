@@ -45,6 +45,7 @@ import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -199,6 +200,19 @@ class SmartProcessingRepositoryStartTests {
     fun can_start_with_only_includes() = runTest {
         every { mockExtensions.getIncludesFlow(SCENARIO_ID) } returns flowOf(listOf(
             ScenarioInclude(hostScenarioId = SCENARIO_ID, moduleScenarioId = 2L, moduleName = "M", position = 0),
+        ))
+
+        assertTrue(repository.canStartDetection.first())
+    }
+
+    @Test
+    fun can_start_survives_includes_flow_failure() = runTest {
+        every { mockExtensions.getIncludesFlow(SCENARIO_ID) } returns flow { throw IllegalStateException("db") }
+        every { mockRepository.getEventsFlow(SCENARIO_ID) } returns flowOf(listOf(
+            ScreenEvent(
+                id = Identifier(databaseId = 10), scenarioId = SCENARIO_IDENTIFIER, name = "e", conditionOperator = 1,
+                enabledOnStart = true, priority = 0, keepDetecting = false, cooldownMs = 0,
+            ),
         ))
 
         assertTrue(repository.canStartDetection.first())

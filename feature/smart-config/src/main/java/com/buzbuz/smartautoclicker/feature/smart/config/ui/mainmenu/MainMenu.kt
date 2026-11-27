@@ -17,6 +17,7 @@
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.mainmenu
 
 import android.content.DialogInterface
+import android.util.Log
 import android.util.Size
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -56,6 +57,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.scenario.ScenarioDial
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -265,8 +267,16 @@ class MainMenu(private val onStopClicked: () -> Unit) : OverlayMenu() {
 
         if (launchMenuCheckJob?.isActive == true) return
         launchMenuCheckJob = lifecycleScope.launch {
-            if (viewModel.getLaunchMenuItems().isEmpty()) viewModel.toggleDetection(context)
-            else showLaunchMenuDialog()
+            val hasLaunchMenu = try {
+                viewModel.getLaunchMenuItems().isNotEmpty()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.e(TAG, "Can't read the launch menu, starting without it", e)
+                false
+            }
+
+            if (hasLaunchMenu) showLaunchMenuDialog() else viewModel.toggleDetection(context)
         }
     }
 
@@ -276,7 +286,7 @@ class MainMenu(private val onStopClicked: () -> Unit) : OverlayMenu() {
         // The launch menu has been closed with Start: the menu is shown again, start with the answers.
         pendingLaunchOptionValues?.let { optionValues ->
             pendingLaunchOptionValues = null
-            viewModel.toggleDetection(context, optionValues)
+            viewModel.startDetectionIfStopped(context, optionValues)
         }
     }
 
@@ -495,3 +505,5 @@ class MainMenu(private val onStopClicked: () -> Unit) : OverlayMenu() {
     }
 
 }
+
+private const val TAG = "MainMenu"

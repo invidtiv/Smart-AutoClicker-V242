@@ -42,11 +42,21 @@ internal class ImportPlan(
      * Resolves the includes of an inserted scenario to their module id, by name.
      * A scenario inserted from the zip comes first, then the existing one (the most recently created), else null.
      *
+     * A scenario is never linked to itself: an id equal to [hostId] is skipped.
+     *
+     * @param hostId the id the includes' host has been inserted with.
      * @param insertedIdByName the ids of the scenarios inserted from the zip, by name.
      */
-    fun resolve(includes: List<BackupInclude>, insertedIdByName: Map<String, Long>): List<Pair<BackupInclude, Long?>> =
+    fun resolve(
+        hostId: Long,
+        includes: List<BackupInclude>,
+        insertedIdByName: Map<String, Long>,
+    ): List<Pair<BackupInclude, Long?>> =
         includes.map { include ->
-            include to (insertedIdByName[include.moduleName] ?: existingIdByName[include.moduleName])
+            include to (
+                insertedIdByName[include.moduleName]?.takeIf { it != hostId }
+                    ?: existingIdByName[include.moduleName]?.takeIf { it != hostId }
+            )
         }
 }
 

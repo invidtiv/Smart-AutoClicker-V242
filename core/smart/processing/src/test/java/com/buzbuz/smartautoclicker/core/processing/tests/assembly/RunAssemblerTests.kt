@@ -170,6 +170,23 @@ class RunAssemblerTests {
     }
 
     @Test
+    fun menu_read_failure_falls_back_to_defaults() = runTest {
+        coEvery { mockExtensions.getMenuItems(SCENARIO_ID) } throws IllegalStateException("db")
+
+        assertEquals(listOf(COUNTER_A, COUNTER_B), run().counters)
+    }
+
+    @Test
+    fun includes_read_failure_starts_host_alone() = runTest {
+        coEvery { mockExtensions.getIncludes(SCENARIO_ID) } throws IllegalStateException("db")
+
+        val run = run()
+
+        assertEquals(hostScreen, run.screenEvents)
+        assertTrue(run.modules.isEmpty())
+    }
+
+    @Test
     fun option_beats_last_value() = runTest {
         coEvery { mockExtensions.getMenuItems(SCENARIO_ID) } returns listOf(menu("a", 3.0))
 

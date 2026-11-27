@@ -94,15 +94,8 @@ internal class ProcessingState(
 
     /**
      * Execute several event state changes as one: a called module left with no enabled event in the middle of them
-     * does not return until they are all applied.
-     */
-    fun batchEventChanges(changes: () -> Unit) {
-        deferAutoReturn(changes)
-    }
-
-    /**
-     * Same as [batchEventChanges], for a block that suspends. The deferred check runs when the outermost batch closes,
-     * also if the block throws or is cancelled.
+     * does not return until they are all applied. The deferred check runs when the outermost batch closes, also if the
+     * block throws or is cancelled.
      */
     suspend fun <T> batchEventChangesSuspending(block: suspend () -> T): T {
         autoReturnDeferDepth++

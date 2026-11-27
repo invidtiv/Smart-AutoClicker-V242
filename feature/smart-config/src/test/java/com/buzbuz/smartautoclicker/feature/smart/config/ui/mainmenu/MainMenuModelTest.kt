@@ -191,6 +191,40 @@ class MainMenuModelTest {
         assertEquals(result, viewModel.startError.first())
     }
 
+    @Test
+    fun start_if_stopped_does_nothing_while_detecting() {
+        every { mockSmartProcessingRepository.detectionState } returns flowOf(DetectionState.DETECTING)
+        val detectingModel = newViewModel()
+
+        detectingModel.startDetectionIfStopped(mockContext, mapOf("a" to 1.0))
+
+        verify(exactly = 0) { mockRevenueNavigator.startPaywallActivity(any()) }
+        coVerify(exactly = 0) { mockSmartProcessingRepository.startDetection(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { mockSmartProcessingRepository.stopDetection() }
+    }
+
+    @Test
+    fun start_if_stopped_starts_with_options_when_stopped() {
+        userBillingState.value = UserBillingState.PURCHASED
+        val options = mapOf("a" to 1.0)
+
+        viewModel.startDetectionIfStopped(mockContext, options)
+
+        coVerify(exactly = 1) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null, options) }
+    }
+
+    private fun newViewModel() = MainMenuModel(
+        mockSmartProcessingRepository,
+        mockEditionRepository,
+        mockTutorialRepository,
+        NoTrialRevenueRepository(mockRevenueRepository),
+        mockk(relaxed = true),
+        mockDebuggingRepository,
+        mockk(relaxed = true),
+        mockk(relaxed = true),
+        mockk(relaxed = true),
+    )
+
     /** MockK can't stub [IRevenueRepository.consumeTrial] because it returns a value class. */
     private class NoTrialRevenueRepository(revenueRepository: IRevenueRepository) : IRevenueRepository by revenueRepository {
         override fun consumeTrial(): Duration? = null

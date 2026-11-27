@@ -20,6 +20,7 @@ import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
@@ -198,7 +199,13 @@ class ModuleConfigDialog(
         lifecycleScope.launch {
             val saved = viewModel.save()
             isSaving = false
-            if (saved) back()
+            if (saved) {
+                back()
+            } else if (viewModel.uiState.value?.canBeSaved == true) {
+                // The form is valid, so the include is gone: there is nothing left to edit.
+                Toast.makeText(context, R.string.message_module_config_save_failed, Toast.LENGTH_LONG).show()
+                back()
+            }
         }
     }
 }

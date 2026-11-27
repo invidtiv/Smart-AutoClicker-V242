@@ -161,13 +161,13 @@ class ModulesViewModelTest {
         coEvery { mockExtensionsRepository.setIncludes(HOST_ID, any()) } answers { includesFlow.value = secondArg() }
         val viewModel = createModulesViewModel()
 
-        viewModel.removeModule(position = 0)
+        viewModel.removeModule(0, MODULE_A_ID, "Module A")
         assertEquals(listOf(b.copy(position = 0), c.copy(position = 1)), includesFlow.value)
 
-        viewModel.moveModuleDown(position = 0)
+        viewModel.moveModuleDown(0, MODULE_B_ID, "Module B")
         assertEquals(listOf(c.copy(position = 0), b.copy(position = 1)), includesFlow.value)
 
-        viewModel.moveModuleUp(position = 1)
+        viewModel.moveModuleUp(1, MODULE_B_ID, "Module B")
         assertEquals(listOf(b.copy(position = 0), c.copy(position = 1)), includesFlow.value)
 
         val items = viewModel.uiState.value!!.items
@@ -194,10 +194,26 @@ class ModulesViewModelTest {
         assertFalse(items[1].isConfigurable)
 
         // A missing module can still be removed
-        viewModel.removeModule(position = 1)
+        viewModel.removeModule(1, null, "Deleted module")
         coVerify(exactly = 1) {
             mockExtensionsRepository.setIncludes(HOST_ID, listOf(include(MODULE_A_ID, "Module A", position = 0)))
         }
+    }
+
+    @Test
+    fun remove_with_stale_position_does_nothing() = runTest(testDispatcher) {
+        includesFlow.value = listOf(
+            include(MODULE_B_ID, "Module B", position = 0),
+            include(MODULE_C_ID, "Module C", position = 1),
+        )
+        val viewModel = createModulesViewModel()
+
+        // The user saw Module A at position 0, but the list has changed since
+        viewModel.removeModule(0, MODULE_A_ID, "Module A")
+        viewModel.moveModuleDown(0, MODULE_A_ID, "Module A")
+        viewModel.removeModule(5, MODULE_C_ID, "Module C")
+
+        coVerify(exactly = 0) { mockExtensionsRepository.setIncludes(any(), any()) }
     }
 
     @Test

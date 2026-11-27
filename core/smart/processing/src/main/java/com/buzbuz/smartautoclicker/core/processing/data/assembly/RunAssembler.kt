@@ -25,6 +25,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 
 /**
  * Reads a scenario and its included modules from the repositories, and resolves counter start values.
@@ -51,7 +52,15 @@ internal class RunAssembler @Inject constructor(
         }
 
         // Host counters with resolved start values
-        val lastValues = extensionsRepository.getMenuItems(scenarioId)
+        val menuItems = try {
+            extensionsRepository.getMenuItems(scenarioId)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.e(TAG, "Can't read the launch menu of scenario $scenarioId, using defaults", e)
+            emptyList()
+        }
+        val lastValues = menuItems
             .mapNotNull { item -> item.lastValue?.takeIf { it.isFinite() }?.let { item.counterName to it } }
             .toMap()
         val hostCounters = scenarioRepository.getCounters(scenarioId).map { counter ->
@@ -71,7 +80,16 @@ internal class RunAssembler @Inject constructor(
         // Computed only once a module event needs it
         var lastPriority: Int? = null
 
-        for (include in extensionsRepository.getIncludes(scenarioId)) {
+        val includes = try {
+            extensionsRepository.getIncludes(scenarioId)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.e(TAG, "Can't read the includes of scenario $scenarioId, starting the host alone", e)
+            emptyList()
+        }
+
+        for (include in includes) {
             val moduleId = include.moduleScenarioId
             if (moduleId == scenarioId) continue
             if (moduleId != null && moduleId in loadedIds) continue

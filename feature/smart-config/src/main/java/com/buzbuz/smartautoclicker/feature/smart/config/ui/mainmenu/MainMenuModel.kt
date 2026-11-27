@@ -162,11 +162,17 @@ class MainMenuModel @Inject constructor(
      * @param optionValues the start values of counters chosen by the user in the launch menu, if any.
      */
     fun toggleDetection(context: Context, optionValues: Map<String, Double> = emptyMap()) {
-        when {
-            isDetecting.value -> stopDetection()
-            shouldStartPaywall() -> startPaywall(context, optionValues)
-            else -> startDetection(context, optionValues)
-        }
+        if (isDetecting.value) stopDetection() else startIfAllowed(context, optionValues)
+    }
+
+    /** Start the detection with the given options, unless it is already running. Never stops it. */
+    fun startDetectionIfStopped(context: Context, optionValues: Map<String, Double>) {
+        if (isDetecting.value) return
+        startIfAllowed(context, optionValues)
+    }
+
+    private fun startIfAllowed(context: Context, optionValues: Map<String, Double>) {
+        if (shouldStartPaywall()) startPaywall(context, optionValues) else startDetection(context, optionValues)
     }
 
     /** Tells if the detection is currently running. */

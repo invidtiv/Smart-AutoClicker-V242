@@ -50,7 +50,7 @@ adb shell am start -W -a com.buzbuz.smartautoclicker.action.START_SCENARIO -p co
 adb shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO -p com.buzbuz.smartautoclicker.debug
 ```
 
-Play with counter start values: extras named `opt.<counterName>` set that counter's starting value for this run only. Accepted types are `--ef`, `--ei`, `--el`, `--ez` (true is 1, false is 0) and numeric `--es`. Unknown names and non-numeric values are ignored and logged. Option extras have no effect (and are logged as ignored) if the scenario is already running or is a Dumb scenario. Counter names are case-sensitive; a name containing spaces must be quoted for `adb shell`. `--ef` sends a 32-bit float, so use `--ei`/`--el` for whole numbers, or a numeric `--es` when a fractional value must be exact. Send one `PLAY_SCENARIO` per run: two sent in quick succession with different values race and only one applies.
+Play with counter start values: extras named `opt.<counterName>` set that counter's starting value for this run only. Accepted types are `--ef`, `--ei`, `--el`, `--ez` (true is 1, false is 0) and numeric `--es`. Unknown names and non-numeric values are ignored and logged. Option extras have no effect (and are logged as ignored) if the scenario is already running or is a Dumb scenario. Counter names are case-sensitive; a name containing spaces must be quoted for `adb shell`. `--ef` sends a 32-bit float, so use `--ei`/`--el` for whole numbers, or a numeric `--es` when a fractional value must be exact. Send one `PLAY_SCENARIO` per run: two sent in quick succession with different values race and only one applies. An omitted `opt.<counter>` uses the last answer saved by the launch menu, else `default`. The last answer is not shown in `LIST_SCENARIOS`.
 
 ```bash
 adb shell am broadcast -a com.buzbuz.smartautoclicker.action.PLAY_SCENARIO --ef opt.ads 1 --ef opt.building 3 -p com.buzbuz.smartautoclicker.debug
@@ -103,8 +103,8 @@ Broadcast completed: result=0, data="{"serviceRunning":true,"scenarioLoaded":tru
 
 Each Smart scenario carries:
 
-- `menu[]`: the counters asked at launch, in menu order, as `{counter, label, type, options, min, max, default}`. `counter` is the name to use in `opt.<counter>`. `type` is `SWITCH`, `CHOICE` or `NUMBER`. `options` is always an array of `{label, value}`, empty unless `type` is `CHOICE`. `min` and `max` are `null` unless a `NUMBER` has a limit. `default` is the counter's own start value. An entry whose counter no longer exists is left out.
-- `includes[]`: the modules of the script, in load order, as `{module, resolved, callCounter, pauseHost}`. `resolved` is `false` when no script of that name exists yet (the script then refuses to start). `callCounter` is `null` when the module runs with the script from the start.
+- `menu[]`: the counters asked at launch, in menu order, as `{counter, label, type, options, min, max, default}`. `counter` is the name to use in `opt.<counter>`. `type` is `SWITCH`, `CHOICE` or `NUMBER`. `options` is always an array of `{label, value}`, empty unless `type` is `CHOICE`. `min` and `max` are `null` unless a `NUMBER` has a limit. `default` is the counter's own start value. An entry whose counter no longer exists is left out. A `CHOICE` with no options is listed but not shown in the launch menu.
+- `includes[]`: the modules of the script, in load order, as `{module, resolved, callCounter, pauseHost}`. `resolved` is `false` when no script of that name exists yet (the script refuses to start if this include would be loaded, that is if its load-only-when condition matches). `callCounter` is `null` when the module runs with the script from the start.
 
 Both arrays are empty for a script without a menu or modules. If reading them fails for one script, that script gets empty arrays (logged) and the rest of the answer is unaffected.
 

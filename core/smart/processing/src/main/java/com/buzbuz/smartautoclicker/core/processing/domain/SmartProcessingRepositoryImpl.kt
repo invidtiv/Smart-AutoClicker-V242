@@ -50,6 +50,7 @@ import com.buzbuz.smartautoclicker.core.processing.domain.trying.ScenarioTry
 
 import dagger.hilt.android.qualifiers.ApplicationContext
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -122,7 +124,13 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
         .filterNotNull()
         .flatMapLatest { id ->
             scenarioRepository.getEventsFlow(id.databaseId)
-                .combine(extensionsRepository.getIncludesFlow(id.databaseId)) { events, includes ->
+                .combine(
+                    extensionsRepository.getIncludesFlow(id.databaseId).catch { e ->
+                        if (e is CancellationException) throw e
+                        Log.e(TAG, "Can't read the includes of scenario ${id.databaseId}", e)
+                        emit(emptyList())
+                    }
+                ) { events, includes ->
                     events.any { it.enabledOnStart } || includes.isNotEmpty()
                 }
         }

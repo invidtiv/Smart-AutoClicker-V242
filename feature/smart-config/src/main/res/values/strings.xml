@@ -665,6 +665,7 @@
     <string name="content_desc_module_remove">Remove the module</string>
 
     <string name="dialog_title_module_config">Module %1$s</string>
+    <string name="message_module_config_save_failed">Could not save: this item no longer exists.</string>
     <string name="message_module_config_missing">This module can\'t be configured anymore</string>
     <string name="dropdown_label_module_call_counter">Call counter</string>
     <string name="dropdown_item_module_counter_none">None</string>
