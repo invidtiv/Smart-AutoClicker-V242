@@ -37,7 +37,11 @@ fun IncludeCounterSelectionBinding.setCounter(uiState: UiStaticOrCounterSelectio
         title.setText(R.string.field_counter_selection_title_empty)
         description.setText(R.string.field_counter_selection_desc_empty)
     } else {
-        title.text = uiState.counter.counterName
+        title.text = uiState.moduleName
+            ?.let { moduleName ->
+                root.context.getString(R.string.field_counter_name_with_module, uiState.counter.counterName, moduleName)
+            }
+            ?: uiState.counter.counterName
         title.setLeftCompoundDrawable(null)
         description.text = root.context.getString(
             R.string.field_counter_selection_desc,

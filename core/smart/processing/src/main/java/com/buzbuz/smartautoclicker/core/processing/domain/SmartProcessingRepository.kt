@@ -37,7 +37,7 @@ interface SmartProcessingRepository : Dumpable {
 
     /**
      * Tells if the detection can be started or not.
-     * It requires at least one event enabled on start in the current scenario to be started.
+     * It requires at least one event enabled on start in the current scenario, or at least one module include.
      */
     val canStartDetection: Flow<Boolean>
 
@@ -83,6 +83,7 @@ interface SmartProcessingRepository : Dumpable {
      * @param generateReport true if the session should generate a debugging report.
      * @param autoStopDuration the duration after which the detection will be stopped.
      * @param optionValues start values by counter name, overriding the counters' start values for this run only.
+     * @return [StartResult.Started] if started, otherwise why it was not.
      */
     suspend fun startDetection(
         context: Context,
@@ -90,7 +91,7 @@ interface SmartProcessingRepository : Dumpable {
         generateReport: Boolean,
         autoStopDuration: Duration? = null,
         optionValues: Map<String, Double> = emptyMap(),
-    )
+    ): StartResult
 
     /**
      * Stop the processing for the current [Scenario].

@@ -40,6 +40,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.event.toDomainTriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.toDomain
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -60,6 +61,7 @@ internal class Repository @Inject internal constructor(
     @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
     private val dataSource: ScenarioDataSource,
     private val bitmapRepository: BitmapRepository,
+    private val extensionsRepository: ScenarioExtensionsRepository,
 ): IRepository {
 
     private val coroutineScopeIo: CoroutineScope =
@@ -143,10 +145,17 @@ internal class Repository @Inject internal constructor(
         dataSource.getEventName(eventId.databaseId)
 
     override suspend fun addScenario(scenario: Scenario): Long =
-        dataSource.addScenario(scenario)
+        dataSource.addScenario(scenario).also { newId ->
+            runHook("linkPendingIncludes") { extensionsRepository.linkPendingIncludes(scenario.name, newId) }
+        }
 
-    override suspend fun deleteScenario(scenarioId: Identifier): Unit =
+    override suspend fun deleteScenario(scenarioId: Identifier) {
+        var scenarioName: String? = null
+        runHook("read scenario name") { scenarioName = dataSource.getScenario(scenarioId.databaseId)?.scenario?.name }
+
         dataSource.deleteScenario(scenarioId, ::clearRemovedConditionsBitmaps)
+        runHook("onScenarioDeleted") { extensionsRepository.onScenarioDeleted(scenarioId.databaseId, scenarioName) }
+    }
 
     override suspend fun markAsUsed(scenarioId: Identifier) {
         dataSource.markAsUsed(scenarioId.databaseId)
@@ -155,6 +164,9 @@ internal class Repository @Inject internal constructor(
     override suspend fun addScenarioCopy(completeScenario: CompleteScenario): Long? {
         val (scenario, events, counters) = completeScenario.toDomain(cleanIds = true)
         return dataSource.addCompleteScenario(scenario, events, counters, ::clearRemovedConditionsBitmaps)
+            ?.also { newId ->
+                runHook("linkPendingIncludes") { extensionsRepository.linkPendingIncludes(scenario.name, newId) }
+            }
     }
 
     override fun addScenarioCopy(scenarioId: Long, copyName: String, onCopyCompleted: (Boolean) -> Unit) {
@@ -164,8 +176,25 @@ internal class Repository @Inject internal constructor(
                 return@launch
             }
 
-            dataSource.addCompleteScenario(scenario.copy(name = copyName), events, counters, ::clearRemovedConditionsBitmaps)
+            val newId = dataSource.addCompleteScenario(
+                scenario.copy(name = copyName), events, counters, ::clearRemovedConditionsBitmaps,
+            )
+            if (newId != null) {
+                runHook("onScenarioCopied") { extensionsRepository.onScenarioCopied(scenarioId, newId) }
+                runHook("linkPendingIncludes") { extensionsRepository.linkPendingIncludes(copyName, newId) }
+            }
             onCopyCompleted(true)
+        }
+    }
+
+    /** Runs an extensions hook. The scenario operation it follows already succeeded, so a hook failure is only logged. */
+    private suspend fun runHook(hookName: String, hook: suspend () -> Unit) {
+        try {
+            hook()
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Log.e(TAG, "Extensions hook $hookName failed", ex)
         }
     }
 

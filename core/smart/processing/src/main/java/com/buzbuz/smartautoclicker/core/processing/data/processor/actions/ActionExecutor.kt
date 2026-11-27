@@ -100,7 +100,8 @@ internal class ActionExecutor(
         event: Event,
         results: ConditionsResults? = null,
         onHoldDurationElapsed: suspend () -> Unit = {},
-    ) {
+    ) = processingState.batchEventChangesSuspending {
+        // A called module handing over from one event to another across several actions must not return in between
         event.actions.forEach { action ->
             if (isHeldDurationElapsed()) onHoldDurationElapsed()
 
@@ -109,7 +110,7 @@ internal class ActionExecutor(
                 is Gesture -> executeGesture(event, action, results)
                 is Pause -> executePause(action, onHoldDurationElapsed)
                 is Intent -> executeIntent(action)
-                is ToggleEvent -> executeToggleEvent(action)
+                is ToggleEvent -> executeToggleEvent(event, action)
                 is ChangeCounter -> executeChangeCounter(action, results)
                 is Notification -> executeNotification(event, action)
                 is SystemAction -> executeSystemAction(action)
@@ -267,14 +268,20 @@ internal class ActionExecutor(
 
     /**
      * Execute the provided toggle event.
+     *
+     * A toggle all only affects the events of the script owning [event]. The module auto-return check is deferred by
+     * [executeActions] until all the actions of the event are done.
+     *
+     * @param event the event executing the action.
      * @param toggleEvent the toggleEvent to be executed.
      */
-    private fun executeToggleEvent(toggleEvent: ToggleEvent) {
+    private fun executeToggleEvent(event: Event, toggleEvent: ToggleEvent) {
         if (toggleEvent.toggleAll) {
+            val scenarioId = event.scenarioId.databaseId
             when (toggleEvent.toggleAllType) {
-                ToggleEvent.ToggleType.ENABLE -> processingState.enableAll()
-                ToggleEvent.ToggleType.DISABLE -> processingState.disableAll()
-                ToggleEvent.ToggleType.TOGGLE -> processingState.toggleAll()
+                ToggleEvent.ToggleType.ENABLE -> processingState.enableAll(scenarioId)
+                ToggleEvent.ToggleType.DISABLE -> processingState.disableAll(scenarioId)
+                ToggleEvent.ToggleType.TOGGLE -> processingState.toggleAll(scenarioId)
                 null -> Unit
             }
 

@@ -1,0 +1,149 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "cd6f0213e70c26567f11042edc18adfc",
+    "entities": [
+      {
+        "tableName": "scenario_include",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `host_scenario_id` INTEGER NOT NULL, `module_scenario_id` INTEGER, `module_name` TEXT NOT NULL, `position` INTEGER NOT NULL, `call_counter` TEXT, `pause_host` INTEGER NOT NULL DEFAULT 1, `load_when_counter` TEXT, `load_when_value` REAL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hostScenarioId",
+            "columnName": "host_scenario_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "moduleScenarioId",
+            "columnName": "module_scenario_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "moduleName",
+            "columnName": "module_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callCounter",
+            "columnName": "call_counter",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pauseHost",
+            "columnName": "pause_host",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "loadWhenCounter",
+            "columnName": "load_when_counter",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "loadWhenValue",
+            "columnName": "load_when_value",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_scenario_include_host_scenario_id",
+            "unique": false,
+            "columnNames": [
+              "host_scenario_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_scenario_include_host_scenario_id` ON `${TABLE_NAME}` (`host_scenario_id`)"
+          },
+          {
+            "name": "index_scenario_include_module_scenario_id",
+            "unique": false,
+            "columnNames": [
+              "module_scenario_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_scenario_include_module_scenario_id` ON `${TABLE_NAME}` (`module_scenario_id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "scenario_menu_item",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scenario_id` INTEGER NOT NULL, `counter_name` TEXT NOT NULL, `position` INTEGER NOT NULL, `label` TEXT NOT NULL, `type` TEXT NOT NULL, `options` TEXT, `last_value` REAL, PRIMARY KEY(`scenario_id`, `counter_name`))",
+        "fields": [
+          {
+            "fieldPath": "scenarioId",
+            "columnName": "scenario_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "counterName",
+            "columnName": "counter_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "options",
+            "columnName": "options",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastValue",
+            "columnName": "last_value",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scenario_id",
+            "counter_name"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'cd6f0213e70c26567f11042edc18adfc')"
+    ]
+  }
+}

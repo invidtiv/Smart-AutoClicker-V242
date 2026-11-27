@@ -16,7 +16,12 @@
  */
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.selection
 
+/**
+ * @param counterName the name of the counter, the value to select.
+ * @param displayName the text displayed for the counter: its name, followed by its module name for a module counter.
+ */
 data class CounterSelectionUiItem(
     val counterName: String,
+    val displayName: String,
     val counterStartingValueDesc: String,
 )

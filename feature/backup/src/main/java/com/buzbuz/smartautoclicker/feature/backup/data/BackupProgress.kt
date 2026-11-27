@@ -18,20 +18,23 @@ package com.buzbuz.smartautoclicker.feature.backup.data
 
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteScenario
 import com.buzbuz.smartautoclicker.core.dumb.data.database.DumbScenarioWithActions
+import com.buzbuz.smartautoclicker.feature.backup.data.smart.ScenarioBackupExtras
 
 /**
  * Notifies for a backup progress and state.
  *
  * @param onProgressChanged called for each scenario processed.
- * @param onCompleted called when the backup is completed.
+ * @param onCompleted called when the backup is completed. [smartExtras] has one entry per element of
+ * [smartScenario], at the same index, for an import; it is empty for an export.
  * @param onError called when the backup has encountered an error.
  * @param onVerification called when the backup is verifying the imported data.
  */
-class BackupProgress(
+internal class BackupProgress(
     val onProgressChanged: suspend (current: Int?, max: Int?) -> Unit,
     val onCompleted: suspend (
         dumbScenario: List<DumbScenarioWithActions>,
         smartScenario: List<CompleteScenario>,
+        smartExtras: List<ScenarioBackupExtras>,
         failureCount: Int,
         compatWarning: Boolean,
     ) -> Unit,

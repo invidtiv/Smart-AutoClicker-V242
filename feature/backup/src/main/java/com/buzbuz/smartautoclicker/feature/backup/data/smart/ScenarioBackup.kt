@@ -29,6 +29,8 @@ import kotlinx.serialization.Serializable
  * @param screenWidth the width of the screen of the device that have generated this backup.
  * @param screenHeight the height of the screen of the device that have generated this backup.
  * @param scenario the scenario being exported/imported.
+ * @param menu the launch menu of the scenario. Optional, siblings of [scenario] in the outer object.
+ * @param includes the modules included by the scenario. Optional, siblings of [scenario] in the outer object.
  */
 @Serializable
 internal data class ScenarioBackup(
@@ -36,4 +38,40 @@ internal data class ScenarioBackup(
     val screenWidth: Int,
     val screenHeight: Int,
     val scenario: CompleteScenario,
+    val menu: List<BackupMenuItem> = emptyList(),
+    val includes: List<BackupInclude> = emptyList(),
+)
+
+/** A launch menu item in a backup file. It is bound to a counter by name and never carries the last used value. */
+@Serializable
+internal data class BackupMenuItem(
+    val counterName: String,
+    val position: Int,
+    val label: String,
+    /** Name of a [com.buzbuz.smartautoclicker.core.domain.model.extensions.MenuItemType]. */
+    val type: String,
+    val options: List<BackupMenuOption> = emptyList(),
+    val min: Double? = null,
+    val max: Double? = null,
+)
+
+/** One selectable value of a choice menu item in a backup file. */
+@Serializable
+internal data class BackupMenuOption(val label: String, val value: Double)
+
+/** A module included by a scenario in a backup file. The module is referred to by its name only. */
+@Serializable
+internal data class BackupInclude(
+    val moduleName: String,
+    val position: Int,
+    val callCounter: String? = null,
+    val pauseHost: Boolean = true,
+    val loadWhenCounter: String? = null,
+    val loadWhenValue: Double? = null,
+)
+
+/** The launch menu and includes read from, or written into, one scenario backup file. */
+internal data class ScenarioBackupExtras(
+    val menu: List<BackupMenuItem> = emptyList(),
+    val includes: List<BackupInclude> = emptyList(),
 )

@@ -35,6 +35,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.databinding.DialogBaseLi
 import com.buzbuz.smartautoclicker.feature.smart.config.di.ScenarioConfigViewModelsEntryPoint
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.dialogs.showDeleteConfirmationDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.creation.CounterCreationDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.launchoption.CounterLaunchOptionDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.counter.reference.CounterReferenceDialog
 
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -79,6 +80,7 @@ class CountersConfigDialog : OverlayDialog(R.style.ScenarioConfigTheme) {
                 onSetByClick = ::showSetByDialog,
                 onReadByClick = ::showReadByDialog,
                 onDeleteClick = ::onDeleteClicked,
+                onAskAtLaunchClick = ::showLaunchOptionDialog,
                 onCounterClicked = ::onCounterClicked,
                 onCancelReplace = viewModel::cancelReplacement,
             )
@@ -186,6 +188,16 @@ class CountersConfigDialog : OverlayDialog(R.style.ScenarioConfigTheme) {
                 counterName = counter.counterName,
                 type = CounterReferenceDialog.ReferencesType.READ,
             ),
+            hideCurrent = false,
+        )
+    }
+
+    private fun showLaunchOptionDialog(counter: CounterUiItem) {
+        if (viewModel.getUiState() !is CountersUiState.Loaded || !counter.askAtLaunchEnabled) return
+
+        overlayManager.navigateTo(
+            context = context,
+            newOverlay = CounterLaunchOptionDialog(counterName = counter.counterName),
             hideCurrent = false,
         )
     }

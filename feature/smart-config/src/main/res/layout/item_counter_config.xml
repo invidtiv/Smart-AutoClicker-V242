@@ -104,7 +104,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toStartOf="@id/read_by_button"
             app:layout_constraintTop_toBottomOf="@id/layout_starting_value"
-            app:layout_constraintBottom_toTopOf="@id/delete_button"
+            app:layout_constraintBottom_toTopOf="@id/ask_at_launch_button"
             app:icon="@drawable/ic_write"
             android:maxLines="1"
             tools:text="2 actions"/>
@@ -125,6 +125,36 @@
             tools:text="2 conditions"/>
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/ask_at_launch_button"
+            style="@style/AppTheme.Widget.IconButtonFilledTonal"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/margin_vertical_small"
+            android:layout_marginStart="-4dp"
+            android:layout_marginEnd="-4dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/written_by_button"
+            app:layout_constraintBottom_toTopOf="@id/ask_at_launch_hint"
+            app:icon="@drawable/ic_play_arrow"
+            android:maxLines="1"
+            android:text="@string/button_text_counter_ask_at_launch"/>
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/ask_at_launch_hint"
+            style="@style/AppTheme.TextAppearance.ListItemSubText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/margin_vertical_mini"
+            android:text="@string/message_counter_ask_at_launch_unsaved"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/ask_at_launch_button"
+            app:layout_constraintBottom_toTopOf="@id/delete_button"
+            tools:visibility="visible"/>
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/delete_button"
             style="@style/AppTheme.Widget.IconButtonFilled"
             android:layout_width="0dp"
@@ -134,7 +164,7 @@
             android:layout_marginEnd="-4dp"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/written_by_button"
+            app:layout_constraintTop_toBottomOf="@id/ask_at_launch_hint"
             app:layout_constraintBottom_toBottomOf="parent"
             app:icon="@drawable/ic_delete"
             android:maxLines="1"

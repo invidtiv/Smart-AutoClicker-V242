@@ -18,13 +18,19 @@ package com.buzbuz.smartautoclicker.feature.backup.data.smart
 
 import android.util.Log
 
+import com.buzbuz.smartautoclicker.core.base.extensions.getBoolean
+import com.buzbuz.smartautoclicker.core.base.extensions.getDouble
 import com.buzbuz.smartautoclicker.core.base.extensions.getInt
+import com.buzbuz.smartautoclicker.core.base.extensions.getJsonArray
 import com.buzbuz.smartautoclicker.core.base.extensions.getJsonObject
+import com.buzbuz.smartautoclicker.core.base.extensions.getString
 import com.buzbuz.smartautoclicker.core.database.serialization.DeserializerFactory
+import com.buzbuz.smartautoclicker.core.domain.model.extensions.MenuItemType
 import com.buzbuz.smartautoclicker.feature.backup.data.base.ScenarioBackupSerializer
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.jsonObject
 
@@ -76,9 +82,74 @@ internal class ScenarioSerializer : ScenarioBackupSerializer<ScenarioBackup> {
             screenWidth = jsonBackup.getInt("screenWidth") ?: 0,
             screenHeight = jsonBackup.getInt("screenHeight") ?: 0,
             scenario = scenario,
+            menu = jsonBackup.readMenu(),
+            includes = jsonBackup.readIncludes(),
         )
     }
 }
+
+/**
+ * Reads the optional `menu` array of the outer backup object.
+ * Never fails: a missing or malformed array gives an empty list, a malformed or unknown-typed item is skipped.
+ */
+internal fun JsonObject.readMenu(): List<BackupMenuItem> =
+    readObjects("menu").mapNotNull { jsonItem ->
+        try {
+            val type = jsonItem.getString("type")
+            if (type == null || MenuItemType.entries.none { it.name == type }) {
+                Log.w(TAG, "Skipping menu item, unknown type $type")
+                return@mapNotNull null
+            }
+
+            BackupMenuItem(
+                counterName = jsonItem.getString("counterName") ?: return@mapNotNull null,
+                position = jsonItem.getInt("position") ?: 0,
+                label = jsonItem.getString("label") ?: "",
+                type = type,
+                options = jsonItem.readObjects("options").mapNotNull { jsonOption ->
+                    BackupMenuOption(
+                        label = jsonOption.getString("label") ?: "",
+                        value = jsonOption.getDouble("value") ?: return@mapNotNull null,
+                    )
+                },
+                min = jsonItem.getDouble("min"),
+                max = jsonItem.getDouble("max"),
+            )
+        } catch (ex: RuntimeException) {
+            Log.w(TAG, "Skipping malformed menu item", ex)
+            null
+        }
+    }
+
+/**
+ * Reads the optional `includes` array of the outer backup object.
+ * Never fails: a missing or malformed array gives an empty list, a malformed item is skipped.
+ */
+internal fun JsonObject.readIncludes(): List<BackupInclude> =
+    readObjects("includes").mapNotNull { jsonInclude ->
+        try {
+            BackupInclude(
+                moduleName = jsonInclude.getString("moduleName") ?: return@mapNotNull null,
+                position = jsonInclude.getInt("position") ?: 0,
+                callCounter = jsonInclude.getString("callCounter"),
+                pauseHost = jsonInclude.getBoolean("pauseHost") ?: true,
+                loadWhenCounter = jsonInclude.getString("loadWhenCounter"),
+                loadWhenValue = jsonInclude.getDouble("loadWhenValue"),
+            )
+        } catch (ex: RuntimeException) {
+            Log.w(TAG, "Skipping malformed include", ex)
+            null
+        }
+    }
+
+/** @return the object elements of the array at [key], or an empty list if it is missing or not an array. */
+private fun JsonObject.readObjects(key: String): List<JsonObject> =
+    try {
+        getJsonArray(key)?.mapNotNull { it.getJsonObject() } ?: emptyList()
+    } catch (ex: RuntimeException) {
+        Log.w(TAG, "Malformed $key array", ex)
+        emptyList()
+    }
 
 /** Tag for logs. */
 private const val TAG = "ScenarioDeserializer"

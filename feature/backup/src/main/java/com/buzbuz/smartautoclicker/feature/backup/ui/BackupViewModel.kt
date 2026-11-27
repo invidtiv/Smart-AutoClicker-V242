@@ -209,6 +209,27 @@ class BackupViewModel @Inject constructor(
             }
         }
 
+        val textStatusWithExtensions = if (!isImport) textStatus else buildString {
+            append(textStatus)
+            if (backup.reusedModules.isNotEmpty()) {
+                append(context.getString(
+                    R.string.message_backup_import_reused_modules, backup.reusedModules.joinToString(", "),
+                ))
+            }
+            if (backup.unresolvedIncludes.isNotEmpty()) {
+                iconStatus = R.drawable.ic_warning
+                append(context.getString(
+                    R.string.message_backup_import_unresolved_includes, backup.unresolvedIncludes.joinToString(", "),
+                ))
+            }
+            if (backup.extensionWarningCount > 0) {
+                iconStatus = R.drawable.ic_warning
+                append(context.getString(
+                    R.string.message_backup_import_extension_warnings, backup.extensionWarningCount,
+                ))
+            }
+        }
+
         val compatVisibility = if (backup.compatWarning) {
             iconStatus = R.drawable.ic_warning
             View.VISIBLE
@@ -223,7 +244,7 @@ class BackupViewModel @Inject constructor(
             iconStatus = iconStatus,
             iconTint = if (iconStatus == R.drawable.ic_warning) Color.YELLOW else Color.GREEN,
             textStatusVisibility = View.VISIBLE,
-            textStatusText = textStatus,
+            textStatusText = textStatusWithExtensions,
             compatWarningVisibility = compatVisibility,
             dialogOkButtonEnabled = true,
             dialogCancelButtonEnabled = false,

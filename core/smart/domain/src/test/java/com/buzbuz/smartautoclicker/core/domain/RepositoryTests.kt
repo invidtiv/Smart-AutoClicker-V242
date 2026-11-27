@@ -26,6 +26,8 @@ import com.buzbuz.smartautoclicker.core.database.dao.ConditionDao
 import com.buzbuz.smartautoclicker.core.database.dao.EventDao
 import com.buzbuz.smartautoclicker.core.database.dao.ScenarioDao
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteEventEntity
+import com.buzbuz.smartautoclicker.core.database.entity.CompleteScenario
+import com.buzbuz.smartautoclicker.core.database.entity.ScenarioWithEvents
 import com.buzbuz.smartautoclicker.core.domain.data.ScenarioDataSource
 import com.buzbuz.smartautoclicker.core.domain.model.action.ActionTestsData
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ConditionTestsData
@@ -64,6 +66,8 @@ class RepositoryTests {
     @Mock private lateinit var mockEventDao: EventDao
     @Mock private lateinit var mockConditionDao: ConditionDao
 
+    private lateinit var extensionsRepository: ScenarioExtensionsRepository
+
     /** Object under tests. */
     private lateinit var repository: Repository
 
@@ -79,12 +83,15 @@ class RepositoryTests {
         mockWhen(mockDatabase.conditionDao()).thenReturn(mockConditionDao)
 
         val dataSource = ScenarioDataSource(mockDatabase)
-        repository = Repository(UnconfinedTestDispatcher(), dataSource, mockBitmapManager)
+        extensionsRepository = io.mockk.mockk(relaxed = true)
+        repository = Repository(UnconfinedTestDispatcher(), dataSource, mockBitmapManager, extensionsRepository)
         clearInvocations(mockScenarioDao, mockEventDao, mockConditionDao)
     }
 
     @Test
     fun createScenario() = runTest {
+        // The new id is now consumed by the extensions hook, an unstubbed mock would return null.
+        mockWhen(mockScenarioDao.add(ScenarioTestsData.getNewScenarioEntity())).thenReturn(ScenarioTestsData.SCENARIO_ID)
         repository.addScenario(ScenarioTestsData.getNewScenario())
         verify(mockScenarioDao).add(ScenarioTestsData.getNewScenarioEntity())
         Unit
@@ -96,6 +103,43 @@ class RepositoryTests {
         repository.deleteScenario(Identifier(databaseId = ScenarioTestsData.SCENARIO_ID))
 
         verify(mockScenarioDao).delete(ScenarioTestsData.SCENARIO_ID)
+    }
+
+    @Test
+    fun deleteScenario_calls_hook_with_id_and_current_name() = runTest {
+        mockWhen(mockScenarioDao.getScenario(ScenarioTestsData.SCENARIO_ID)).thenReturn(
+            ScenarioWithEvents(ScenarioTestsData.getNewScenarioEntity(name = "Renamed"), emptyList(), null)
+        )
+        mockWhen(mockEventDao.getEventsIds(ScenarioTestsData.SCENARIO_ID)).thenReturn(emptyList())
+
+        repository.deleteScenario(Identifier(databaseId = ScenarioTestsData.SCENARIO_ID))
+
+        io.mockk.coVerify(exactly = 1) { extensionsRepository.onScenarioDeleted(ScenarioTestsData.SCENARIO_ID, "Renamed") }
+    }
+
+    @Test
+    fun hook_failure_on_delete_does_not_propagate() = runTest {
+        io.mockk.coEvery { extensionsRepository.onScenarioDeleted(any(), any()) } throws IllegalStateException("db error")
+        mockWhen(mockEventDao.getEventsIds(ScenarioTestsData.SCENARIO_ID)).thenReturn(emptyList())
+
+        repository.deleteScenario(Identifier(databaseId = ScenarioTestsData.SCENARIO_ID))
+
+        verify(mockScenarioDao).delete(ScenarioTestsData.SCENARIO_ID)
+    }
+
+    @Test
+    fun addScenarioCopy_with_null_insert_result_calls_no_hook() = runTest {
+        // The copy insert fails inside its transaction (mocked database) and gives no new id.
+        mockWhen(mockScenarioDao.getCompleteScenario(ScenarioTestsData.SCENARIO_ID)).thenReturn(
+            CompleteScenario(ScenarioTestsData.getNewScenarioEntity(), emptyList(), emptyList())
+        )
+        var completed: Boolean? = null
+
+        repository.addScenarioCopy(ScenarioTestsData.SCENARIO_ID, "copy") { completed = it }
+
+        io.mockk.coVerify(exactly = 0) { extensionsRepository.onScenarioCopied(any(), any()) }
+        io.mockk.coVerify(exactly = 0) { extensionsRepository.linkPendingIncludes(any(), any()) }
+        assertEquals(true, completed)
     }
 
     @Test

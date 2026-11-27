@@ -20,6 +20,8 @@ import android.content.Context
 import androidx.room.Room
 
 import com.buzbuz.smartautoclicker.core.database.ClickDatabase
+import com.buzbuz.smartautoclicker.core.database.fork.ForkExtensionsDao
+import com.buzbuz.smartautoclicker.core.database.fork.ForkExtensionsDatabase
 import com.buzbuz.smartautoclicker.core.database.migrations.Migration10to11
 import com.buzbuz.smartautoclicker.core.database.migrations.Migration12to13
 import com.buzbuz.smartautoclicker.core.database.migrations.Migration19to20
@@ -71,4 +73,19 @@ internal object SmartDatabaseModule {
             Migration25to26,
         ).build()
 
+    @Provides
+    @Singleton
+    fun providesForkExtensionsDatabase(
+        @ApplicationContext context: Context,
+    ): ForkExtensionsDatabase =
+        Room.databaseBuilder(
+            context.applicationContext,
+            ForkExtensionsDatabase::class.java,
+            "fork_extensions"
+        ).build()
+
+    @Provides
+    @Singleton
+    fun providesForkExtensionsDao(database: ForkExtensionsDatabase): ForkExtensionsDao =
+        database.dao()
 }

@@ -174,6 +174,11 @@
     <string name="field_counters_desc_empty">No counters defined</string>
     <string name="field_counters_desc">%1$d counters defined</string>
 
+    <string name="field_modules_title">Modules</string>
+    <string name="field_modules_desc_empty">No module included</string>
+    <string name="field_modules_desc">%1$d modules included</string>
+    <string name="field_modules_desc_unsaved">Save the script first to include modules</string>
+
     <string name="field_show_debug_view_title">Show debug view</string>
     <string name="field_show_debug_view_desc">Display the events triggered while detecting.</string>
     <string name="item_title_debug_generate_report">Generate a report</string>
@@ -596,6 +601,83 @@
     <string name="field_counter_selection_title_empty">No counter selected</string>
     <string name="field_counter_selection_desc">Starting value: %1$s</string>
     <string name="field_counter_selection_desc_empty">Click here to select a counter</string>
+    <string name="field_counter_name_with_module">%1$s (%2$s)</string>
+
+    <string name="button_text_counter_ask_at_launch">Ask at launch</string>
+    <string name="button_text_counter_ask_at_launch_enabled">Asked at launch</string>
+    <string name="message_counter_ask_at_launch_unsaved">Save the script first to ask for this counter at launch</string>
+
+
+    <!-- Dialog Counter Ask at launch ============================================================================== -->
+
+    <string name="dialog_title_counter_launch_option">Ask at launch</string>
+
+    <string name="field_launch_option_enabled_title">Ask at launch</string>
+    <string name="field_launch_option_enabled_desc_on">The value is asked each time the script is started from the floating menu</string>
+    <string name="field_launch_option_enabled_desc_off">The starting value of the counter is used</string>
+    <string name="field_launch_option_label">Question</string>
+    <string name="dropdown_label_launch_option_type">Answer type</string>
+    <string name="dropdown_item_launch_option_type_switch">Switch</string>
+    <string name="dropdown_helper_text_launch_option_type_switch">On sets the counter to 1, off sets it to 0</string>
+    <string name="dropdown_item_launch_option_type_choice">Choice</string>
+    <string name="dropdown_helper_text_launch_option_type_choice">The counter is set to the value of the selected option</string>
+    <string name="dropdown_item_launch_option_type_number">Number</string>
+    <string name="dropdown_helper_text_launch_option_type_number">The counter is set to the typed number</string>
+    <string name="field_launch_option_min">Minimum (optional)</string>
+    <string name="field_launch_option_max">Maximum (optional)</string>
+    <string name="field_launch_option_error_invalid_number">Not a valid number</string>
+    <string name="field_launch_option_error_range">Minimum is greater than maximum</string>
+    <string name="field_launch_option_options_title">Options</string>
+    <string name="message_launch_option_no_option">Add at least one option</string>
+    <string name="field_launch_option_choice_label">Label</string>
+    <string name="field_launch_option_choice_value">Value</string>
+    <string name="field_launch_option_choice_error_label">A label is required</string>
+    <string name="button_text_launch_option_add">Add option</string>
+
+
+    <!-- Dialog Launch menu ======================================================================================== -->
+
+    <string name="button_text_launch_menu_start">Start</string>
+    <string name="field_launch_menu_number_error_empty">Enter a value</string>
+    <string name="field_launch_menu_number_error_invalid">Not a valid number</string>
+    <string name="field_launch_menu_number_error_range">Must be between %1$s and %2$s</string>
+    <string name="field_launch_menu_number_error_min">Must be at least %1$s</string>
+    <string name="field_launch_menu_number_error_max">Must be at most %1$s</string>
+    <string name="message_start_error_generic">This script can\'t be started.</string>
+    <string name="message_start_error_missing_modules">This script can\'t be started, these modules are missing: %1$s</string>
+
+
+    <!-- Dialogs Modules =========================================================================================== -->
+
+    <string name="dialog_title_modules">Modules</string>
+    <string name="dropdown_label_module_add">Add a module</string>
+    <string name="message_modules_no_candidate">No other script can be added as a module</string>
+    <string name="message_modules_empty">No module included. Modules are loaded with this script when it starts.</string>
+    <string name="message_modules_unsaved">Save the script first to include modules</string>
+    <string name="item_desc_module_missing">Missing: this script can\'t be found. Remove it, or import a script with this name.</string>
+    <string name="item_desc_module_always_running">Runs with this script</string>
+    <string name="item_desc_module_called_pause">Called by counter %1$s, pauses this script</string>
+    <string name="item_desc_module_called">Called by counter %1$s</string>
+    <string name="item_desc_module_load_when">Loaded only when %1$s = %2$s</string>
+    <string name="content_desc_module_configure">Configure the module</string>
+    <string name="content_desc_module_move_up">Move the module up</string>
+    <string name="content_desc_module_move_down">Move the module down</string>
+    <string name="content_desc_module_remove">Remove the module</string>
+
+    <string name="dialog_title_module_config">Module %1$s</string>
+    <string name="message_module_config_save_failed">Could not save: this item no longer exists.</string>
+    <string name="message_module_config_missing">This module can\'t be configured anymore</string>
+    <string name="dropdown_label_module_call_counter">Call counter</string>
+    <string name="dropdown_item_module_counter_none">None</string>
+    <string name="field_module_call_counter_desc">Counter of the module. When this script sets it to a value other than 0, the module runs. With None, the module runs with this script from the start.</string>
+    <string name="field_module_pause_host_title">Pause this script while it runs</string>
+    <string name="field_module_pause_host_desc_on">The events of this script are disabled until the module sets its call counter back to 0</string>
+    <string name="field_module_pause_host_desc_off">This script keeps running with the module</string>
+    <string name="field_module_pause_host_desc_disabled">Only available with a call counter</string>
+    <string name="dropdown_label_module_load_when">Load only when</string>
+    <string name="field_module_load_when_desc">Counter of this script. The module is loaded at start only when this counter starts with the value below. With None, it is always loaded.</string>
+    <string name="field_module_load_when_value">Value</string>
+    <string name="field_module_load_when_value_error">Enter a valid number</string>
 
 
     <!-- Dialogs copy fix ===================================================================================== -->

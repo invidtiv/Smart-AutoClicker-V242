@@ -25,10 +25,12 @@ import com.buzbuz.smartautoclicker.core.common.revenue.domain.IRevenueRepository
 import com.buzbuz.smartautoclicker.core.common.revenue.domain.model.UserBillingState
 import com.buzbuz.smartautoclicker.core.common.tutorial.domain.TutorialRepository
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
+import com.buzbuz.smartautoclicker.core.processing.domain.StartResult
 import com.buzbuz.smartautoclicker.core.processing.domain.model.DetectionState
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
 
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -40,12 +42,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,6 +79,7 @@ class MainMenuModelTest {
         every { scenarioId } returns MutableStateFlow(null)
         every { detectionState } returns flowOf(DetectionState.RECORDING)
         every { canStartDetection } returns flowOf(true)
+        coEvery { startDetection(any(), any(), any(), any(), any()) } returns StartResult.Started
     }
     private val mockEditionRepository: EditionRepository = mockk(relaxed = true) {
         every { isEditionSynchronized } returns flowOf(true)
@@ -101,6 +107,8 @@ class MainMenuModelTest {
             NoTrialRevenueRepository(mockRevenueRepository),
             mockk(relaxed = true),
             mockDebuggingRepository,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
             mockk(relaxed = true),
         )
     }
@@ -146,6 +154,76 @@ class MainMenuModelTest {
         verify(exactly = 0) { mockRevenueNavigator.startPaywallActivity(any()) }
         coVerify(exactly = 1) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null, emptyMap()) }
     }
+
+    @Test
+    fun toggle_with_options_passes_them_to_start() {
+        val options = mapOf("ads" to 1.0, "building" to 3.0)
+
+        viewModel.toggleDetection(mockContext, options)
+        userBillingState.value = UserBillingState.PURCHASED
+        paywallFinished.tryEmit(Unit)
+
+        coVerify(exactly = 1) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null, options) }
+    }
+
+    @Test
+    fun toggle_with_options_uses_values_of_the_latest_paywall_request() {
+        val firstOptions = mapOf("ads" to 1.0)
+        val secondOptions = mapOf("ads" to 0.0)
+
+        viewModel.toggleDetection(mockContext, firstOptions)
+        viewModel.toggleDetection(mockContext, secondOptions)
+        userBillingState.value = UserBillingState.PURCHASED
+        paywallFinished.tryEmit(Unit)
+
+        coVerify(exactly = 0) { mockSmartProcessingRepository.startDetection(any(), any(), any(), any(), firstOptions) }
+        coVerify(exactly = 1) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null, secondOptions) }
+    }
+
+    @Test
+    fun missing_modules_result_is_emitted_on_start_error() = runTest(testDispatcher) {
+        val result = StartResult.MissingModules(listOf("Ads", "Shop"))
+        coEvery { mockSmartProcessingRepository.startDetection(any(), any(), any(), any(), any()) } returns result
+        userBillingState.value = UserBillingState.PURCHASED
+
+        viewModel.toggleDetection(mockContext)
+
+        assertEquals(result, viewModel.startError.first())
+    }
+
+    @Test
+    fun start_if_stopped_does_nothing_while_detecting() {
+        every { mockSmartProcessingRepository.detectionState } returns flowOf(DetectionState.DETECTING)
+        val detectingModel = newViewModel()
+
+        detectingModel.startDetectionIfStopped(mockContext, mapOf("a" to 1.0))
+
+        verify(exactly = 0) { mockRevenueNavigator.startPaywallActivity(any()) }
+        coVerify(exactly = 0) { mockSmartProcessingRepository.startDetection(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { mockSmartProcessingRepository.stopDetection() }
+    }
+
+    @Test
+    fun start_if_stopped_starts_with_options_when_stopped() {
+        userBillingState.value = UserBillingState.PURCHASED
+        val options = mapOf("a" to 1.0)
+
+        viewModel.startDetectionIfStopped(mockContext, options)
+
+        coVerify(exactly = 1) { mockSmartProcessingRepository.startDetection(mockContext, false, false, null, options) }
+    }
+
+    private fun newViewModel() = MainMenuModel(
+        mockSmartProcessingRepository,
+        mockEditionRepository,
+        mockTutorialRepository,
+        NoTrialRevenueRepository(mockRevenueRepository),
+        mockk(relaxed = true),
+        mockDebuggingRepository,
+        mockk(relaxed = true),
+        mockk(relaxed = true),
+        mockk(relaxed = true),
+    )
 
     /** MockK can't stub [IRevenueRepository.consumeTrial] because it returns a value class. */
     private class NoTrialRevenueRepository(revenueRepository: IRevenueRepository) : IRevenueRepository by revenueRepository {

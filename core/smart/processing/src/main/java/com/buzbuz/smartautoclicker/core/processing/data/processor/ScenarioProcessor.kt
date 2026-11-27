@@ -28,6 +28,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
+import com.buzbuz.smartautoclicker.core.processing.data.assembly.LoadedModule
 import com.buzbuz.smartautoclicker.core.processing.data.processor.actions.ActionExecutor
 import com.buzbuz.smartautoclicker.core.processing.data.processor.state.ProcessingState
 import com.buzbuz.smartautoclicker.core.processing.data.scaling.ScalingManager
@@ -48,6 +49,7 @@ import kotlinx.coroutines.yield
  * @param currentTimeMs provides the current time in milliseconds, used to time the gestures holds.
  * @param onStopRequested called when an end condition of the scenario have been reached or all events are disabled.
  * @param progressListener the object to notify for detection progress. Can be null if not required.
+ * @param modules the modules loaded for this run, see [ProcessingState].
  * @param processingState handle the processing state of the scenario.
  * @param conditionsVerifier check conditions and tell if they are fulfilled.
  * @param actionExecutor execute the detected event actions.
@@ -66,11 +68,13 @@ internal class ScenarioProcessor(
     private val bitmapSupplier: suspend (String, Int, Int) -> Bitmap?,
     private val onStopRequested: () -> Unit,
     private val progressListener: SmartProcessingListener?,
+    modules: List<LoadedModule> = emptyList(),
     @get:VisibleForTesting internal val processingState: ProcessingState = ProcessingState(
         screenEvents = screenEvents,
         triggerEvents = triggerEvents,
         counters = counters,
         progressListener = progressListener,
+        modules = modules,
     ),
     private val conditionsVerifier: ConditionsVerifier = ConditionsVerifier(
         state = processingState,

@@ -27,4 +27,5 @@ internal data class AssembledRun(
     val screenEvents: List<ScreenEvent>,
     val triggerEvents: List<TriggerEvent>,
     val counters: List<Counter>,
+    val modules: List<LoadedModule> = emptyList(),
 )

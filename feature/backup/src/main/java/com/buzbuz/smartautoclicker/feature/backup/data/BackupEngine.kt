@@ -24,6 +24,7 @@ import android.util.Log
 import com.buzbuz.smartautoclicker.core.database.entity.CompleteScenario
 import com.buzbuz.smartautoclicker.core.dumb.data.database.DumbScenarioWithActions
 import com.buzbuz.smartautoclicker.feature.backup.data.dumb.DumbBackupDataSource
+import com.buzbuz.smartautoclicker.feature.backup.data.smart.ScenarioBackupExtras
 import com.buzbuz.smartautoclicker.feature.backup.data.smart.SmartBackupDataSource
 
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,7 @@ internal class BackupEngine(appDataDir: File, private val contentResolver: Conte
      *
      * @param zipFileUri the uri of the file to write the backup into. Must be retrieved using the DocumentProvider.
      * @param smartScenarios the scenarios to backup.
+     * @param smartExtras the menu and includes written beside each smart scenario, by scenario database id.
      * @param screenSize the size of this device screen.
      * @param progress the object notified about the backup progress.
      */
@@ -54,10 +56,12 @@ internal class BackupEngine(appDataDir: File, private val contentResolver: Conte
         dumbScenarios: List<DumbScenarioWithActions>,
         screenSize: Point,
         progress: BackupProgress,
+        smartExtras: Map<Long, ScenarioBackupExtras> = emptyMap(),
     ) {
         Log.d(TAG, "Create backup: $zipFileUri for scenarios: $smartScenarios")
         dumbBackupDataSource.reset()
         smartBackupDataSource.reset()
+        smartBackupDataSource.setExportExtras(smartExtras)
 
         var currentProgress = 0
         progress.onProgressChanged(currentProgress, smartScenarios.size)
@@ -85,7 +89,7 @@ internal class BackupEngine(appDataDir: File, private val contentResolver: Conte
                     }
                 }
 
-                progress.onCompleted(dumbScenarios, smartScenarios, 0, false)
+                progress.onCompleted(dumbScenarios, smartScenarios, emptyList(), 0, false)
             } catch (ioEx: IOException) {
                 Log.e(TAG, "Error while creating backup archive.")
                 progress.onError()
@@ -155,6 +159,7 @@ internal class BackupEngine(appDataDir: File, private val contentResolver: Conte
                 progress.onCompleted(
                     dumbBackupDataSource.validBackups,
                     smartBackupDataSource.validBackups,
+                    smartBackupDataSource.validExtras,
                     dumbBackupDataSource.failureCount + smartBackupDataSource.failureCount,
                     smartBackupDataSource.screenCompatWarning,
                 )

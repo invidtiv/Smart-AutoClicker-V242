@@ -20,12 +20,17 @@ import android.content.Context
 
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
+import com.buzbuz.smartautoclicker.feature.smart.config.domain.usecase.counter.SelectableCounter
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.getConditionOperandDisplayString
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.toNaturalDisplayString
 
 sealed class UiStaticOrCounterSelection {
     data class StaticValue(val value: Double): UiStaticOrCounterSelection()
-    data class CounterValue(val counter: Counter?): UiStaticOrCounterSelection()
+    /**
+     * @param counter the selected counter, null if none is selected or the name is unknown.
+     * @param moduleName the name of the included module declaring the counter, null for a counter of the edited scenario.
+     */
+    data class CounterValue(val counter: Counter?, val moduleName: String? = null): UiStaticOrCounterSelection()
     /**
      * @param condition the condition to get the position from, null if none is selected.
      * @param hasAvailableConditions false if the edited event has no detectable condition to select.
@@ -36,6 +41,10 @@ sealed class UiStaticOrCounterSelection {
         val hasAvailableConditions: Boolean,
     ): UiStaticOrCounterSelection()
 }
+
+/** The selection state of a counter found in the edited scenario or one of its modules, null if not found. */
+fun SelectableCounter?.toCounterValue(): UiStaticOrCounterSelection.CounterValue =
+    UiStaticOrCounterSelection.CounterValue(counter = this?.counter, moduleName = this?.moduleName)
 
 enum class UiOperandType {
     STATIC,

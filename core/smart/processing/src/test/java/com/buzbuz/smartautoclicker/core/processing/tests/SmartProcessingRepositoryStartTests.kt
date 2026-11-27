@@ -24,14 +24,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.domain.IRepository
+import com.buzbuz.smartautoclicker.core.domain.ScenarioExtensionsRepository
 import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
+import com.buzbuz.smartautoclicker.core.domain.model.extensions.ScenarioInclude
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.processing.data.DetectorEngine
 import com.buzbuz.smartautoclicker.core.processing.data.DetectorState
 import com.buzbuz.smartautoclicker.core.processing.data.assembly.RunAssembler
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepositoryImpl
+import com.buzbuz.smartautoclicker.core.processing.domain.StartResult
 
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -41,9 +44,15 @@ import io.mockk.verify
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +77,7 @@ class SmartProcessingRepositoryStartTests {
     private val triggerEvents = listOf(mockk<TriggerEvent>())
     private val mockRepository: IRepository = mockk(relaxed = true)
     private val mockEngine: DetectorEngine = mockk(relaxed = true)
+    private val mockExtensions: ScenarioExtensionsRepository = mockk()
 
     private lateinit var repository: SmartProcessingRepositoryImpl
 
@@ -77,6 +87,10 @@ class SmartProcessingRepositoryStartTests {
         coEvery { mockRepository.getScreenEvents(SCENARIO_ID) } returns screenEvents
         coEvery { mockRepository.getTriggerEvents(SCENARIO_ID) } returns triggerEvents
         coEvery { mockRepository.getCounters(SCENARIO_ID) } returns listOf(COUNTER_A, COUNTER_B)
+        coEvery { mockExtensions.getIncludes(SCENARIO_ID) } returns emptyList()
+        coEvery { mockExtensions.getMenuItems(SCENARIO_ID) } returns emptyList()
+        every { mockExtensions.getIncludesFlow(SCENARIO_ID) } returns flowOf(emptyList())
+        every { mockRepository.getEventsFlow(SCENARIO_ID) } returns flowOf(emptyList())
         every { mockEngine.state } returns MutableStateFlow(DetectorState.RECORDING)
 
         val dispatcher = UnconfinedTestDispatcher()
@@ -85,7 +99,8 @@ class SmartProcessingRepositoryStartTests {
             mainDispatcher = dispatcher,
             ioDispatcher = dispatcher,
             scenarioRepository = mockRepository,
-            runAssembler = RunAssembler(mockRepository),
+            extensionsRepository = mockExtensions,
+            runAssembler = RunAssembler(mockRepository, mockExtensions),
             detectorEngine = mockEngine,
         )
         repository.setScenarioId(SCENARIO_IDENTIFIER)
@@ -131,13 +146,91 @@ class SmartProcessingRepositoryStartTests {
     }
 
     @Test
-    fun start_with_unknown_scenario_does_not_call_engine() = runTest {
-        coEvery { mockRepository.getScenario(SCENARIO_ID) } returns null
+    fun start_passes_loaded_modules_to_engine() = runTest {
+        val moduleId = 2L
+        coEvery { mockExtensions.getIncludes(SCENARIO_ID) } returns listOf(
+            ScenarioInclude(
+                hostScenarioId = SCENARIO_ID, moduleScenarioId = moduleId, moduleName = "M", position = 0,
+                callCounter = "a",
+            ),
+        )
+        coEvery { mockRepository.getScenario(moduleId) } returns
+                Scenario(id = Identifier(databaseId = moduleId), name = "M", detectionQuality = 960)
+        coEvery { mockRepository.getScreenEvents(moduleId) } returns emptyList()
+        coEvery { mockRepository.getTriggerEvents(moduleId) } returns emptyList()
+        coEvery { mockRepository.getCounters(moduleId) } returns emptyList()
 
         repository.startDetection(context, false, false, null)
 
+        coVerify {
+            mockEngine.startDetection(
+                context = any(),
+                scenario = any(),
+                screenEvents = any(),
+                triggerEvents = any(),
+                counters = any(),
+                liveDebugging = any(),
+                generateReport = any(),
+                modules = match { modules -> modules.single().scenarioId == moduleId && modules.single().callCounter == "a" },
+                imageDetectorFactory = any(),
+            )
+        }
+    }
+
+    @Test
+    fun start_returns_started() = runTest {
+        assertEquals(StartResult.Started, repository.startDetection(context, false, false, null))
+    }
+
+    @Test
+    fun missing_module_returns_result_and_does_not_start_engine() = runTest {
+        coEvery { mockExtensions.getIncludes(SCENARIO_ID) } returns listOf(
+            ScenarioInclude(hostScenarioId = SCENARIO_ID, moduleScenarioId = null, moduleName = "Gone", position = 0),
+        )
+
+        val result = repository.startDetection(context, false, false, null)
+
+        assertEquals(StartResult.MissingModules(listOf("Gone")), result)
         verify(exactly = 0) {
-            mockEngine.startDetection(any(), any(), any(), any(), any(), any(), any(), any())
+            mockEngine.startDetection(any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun can_start_with_only_includes() = runTest {
+        every { mockExtensions.getIncludesFlow(SCENARIO_ID) } returns flowOf(listOf(
+            ScenarioInclude(hostScenarioId = SCENARIO_ID, moduleScenarioId = 2L, moduleName = "M", position = 0),
+        ))
+
+        assertTrue(repository.canStartDetection.first())
+    }
+
+    @Test
+    fun can_start_survives_includes_flow_failure() = runTest {
+        every { mockExtensions.getIncludesFlow(SCENARIO_ID) } returns flow { throw IllegalStateException("db") }
+        every { mockRepository.getEventsFlow(SCENARIO_ID) } returns flowOf(listOf(
+            ScreenEvent(
+                id = Identifier(databaseId = 10), scenarioId = SCENARIO_IDENTIFIER, name = "e", conditionOperator = 1,
+                enabledOnStart = true, priority = 0, keepDetecting = false, cooldownMs = 0,
+            ),
+        ))
+
+        assertTrue(repository.canStartDetection.first())
+    }
+
+    @Test
+    fun cannot_start_without_enabled_event_or_include() = runTest {
+        assertFalse(repository.canStartDetection.first())
+    }
+
+    @Test
+    fun start_with_unknown_scenario_does_not_call_engine() = runTest {
+        coEvery { mockRepository.getScenario(SCENARIO_ID) } returns null
+
+        assertEquals(StartResult.ScenarioNotFound, repository.startDetection(context, false, false, null))
+
+        verify(exactly = 0) {
+            mockEngine.startDetection(any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
     }
 }
