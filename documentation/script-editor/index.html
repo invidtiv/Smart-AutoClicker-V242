@@ -21,7 +21,7 @@ main{flex:1;display:flex;min-height:0}
 #left{width:clamp(210px,21vw,300px);flex:none;display:flex;flex-direction:column;border-right:1px solid var(--bd);background:var(--pn)}
 #mid{flex:1;display:flex;flex-direction:column;min-width:0}
 #right{width:clamp(340px,36vw,470px);flex:none;display:flex;flex-direction:column;border-left:1px solid var(--bd);background:var(--pn)}
-.tabs{display:flex;border-bottom:1px solid var(--bd)}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--bd)}
 .tabs button{flex:1;white-space:nowrap;font-size:12px;border:0;border-radius:0;background:none;padding:6px 4px;color:var(--mu);border-bottom:2px solid transparent}
 .tabs button.on{color:var(--tx);border-bottom-color:var(--ac);background:none}
 .tabs .bad{color:var(--er)}
@@ -66,6 +66,19 @@ canvas.tpl{image-rendering:pixelated;border:1px solid var(--bd);background:#000;
 .prob{padding:4px 6px;border-bottom:1px solid #23262e;cursor:pointer}.prob:hover{background:var(--pn2)}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#000d;border:1px solid var(--bd);padding:8px 14px;border-radius:6px;display:none;max-width:70%;z-index:9}
 a{color:var(--ac)}
+.ok{color:var(--ok)}
+.trow{display:flex;gap:6px;align-items:center;padding:3px 6px;border-bottom:1px solid #23262e;cursor:pointer}
+.trow:hover{background:var(--pn2)}.trow.on{background:#1b3a63}
+.trow .ix{color:var(--mu);width:26px;text-align:right;font-size:11px;flex:none}
+.trow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow .sc{font-size:11px;flex:none}
+.bdg{font-size:10px;font-weight:700;padding:0 6px;border-radius:8px;flex:none;border:1px solid var(--bd);white-space:nowrap}
+.bdg.fire{color:#0c1a10;background:var(--ok);border-color:var(--ok)}.bdg.late,.bdg.off{color:var(--wa);border-color:var(--wa)}.bdg.ocr,.bdg.no{color:var(--mu)}
+.tdet{padding:4px 8px 8px 12px;background:#191c22;border-bottom:1px solid #23262e}
+.tdet .cl{display:flex;gap:6px;align-items:flex-start;margin:4px 0}
+.tdet .cl>span:last-child{flex:1}
+.td{width:8px;height:8px;border-radius:50%;flex:none}.td.fire{background:var(--ok)}.td.late,.td.off{background:var(--wa)}.td.ocr{background:var(--mu)}.td.no{border:1px solid var(--bd)}
+.tsum{padding:6px 8px;border:1px solid var(--bd);border-radius:5px;background:#191c22;margin:6px 0}
 </style>
 </head>
 <body>
@@ -78,6 +91,8 @@ a{color:var(--ac)}
   <span class="sp"></span>
   <button id="bDir">Screenshots folder…</button>
   <button id="bFiles">Screenshot files…</button>
+  <button id="bTest" class="pri" title="Load a screenshot and see which events of the script match it">Test screenshot…</button>
+  <input id="fTest" type="file" accept="image/*" multiple hidden>
   <input id="fZip" type="file" accept=".zip" multiple hidden>
   <input id="fDir" type="file" webkitdirectory multiple hidden>
   <input id="fFiles" type="file" accept="image/*" multiple hidden>
@@ -130,7 +145,8 @@ const MOTION_KEYS = ['id','fingerId','index','motionType','durationMs','xCoordin
   'xOffsetCoordinateType','yOffsetCoordinateType','xOffsetLiteral','xOffsetCounter','yOffsetLiteral','yOffsetCounter','releaseHoldType','holdDurationMs'];
 
 const S = { scripts: [], cur: -1, evType: 'IMAGE_EVENT', evId: null, tab: 'event', shots: [], shot: -1, bmp: null, shotCanvas: null,
-  pick: null, sel: null, pt: null, drag: null, zoom: 'fit', show: { areas: true, actions: true, tpl: false }, open: new Set(), dirty: false, hover: null };
+  pick: null, sel: null, pt: null, drag: null, zoom: 'fit', show: { areas: true, actions: true, tpl: false }, open: new Set(), dirty: false, hover: null,
+  test: null, batch: null, testBusy: false, testOpt: { all: false, only: true, overlay: true } };
 const cur = () => S.scripts[S.cur];
 const sc = () => cur().data.scenario;
 const evs = type => sc().events.filter(e => e.event.type === type);
@@ -451,7 +467,7 @@ function validate(script) {
           if (c.areaRight - c.areaLeft !== im.w || c.areaBottom - c.areaTop !== im.h) P('W', `Image condition "${c.name}": area is ${c.areaRight - c.areaLeft}×${c.areaBottom - c.areaTop} but the image is ${im.w}×${im.h}.`, ev);
           if (!inScreen(c.areaLeft, c.areaTop, c.areaRight, c.areaBottom)) P('W', `Image condition "${c.name}": area is outside ${W}×${H}.`, ev);
         }
-        if (isFlat(im)) P('W', `Image condition "${c.name}": the image is one flat colour, which can never match.`, ev);
+        if (isFlat(im)) P('W', `Image condition "${c.name}": the image is one flat colour. Its shape then matches anywhere in the detection area and only its colour is compared.`, ev);
         const hasDA = DA.every(k => c[k] != null);
         if (c.detectionType === 3) { if (!hasDA) P('E', `Image condition "${c.name}": "in area" without a search area.`, ev);
           else if (c.detectionAreaRight - c.detectionAreaLeft < im.w || c.detectionAreaBottom - c.detectionAreaTop < im.h) P('E', `Image condition "${c.name}": the search area is smaller than the image.`, ev); }
@@ -499,12 +515,12 @@ function validate(script) {
 
 /* ---------- change tracking / rendering ---------- */
 let refreshT = 0;
-function touch() { S.dirty = true; draw(); clearTimeout(refreshT); refreshT = setTimeout(softRefresh, 200); }
+function touch() { S.dirty = true; draw(); clearTimeout(refreshT); refreshT = setTimeout(softRefresh, 200); retest(); }
 function softRefresh() { renderList(); renderTabs(); renderDatalists(); renderBar(); }
 function changed() { touch(); renderPanel(); }
 function renderAll() { renderBar(); renderEvTabs(); renderList(); renderTabs(); renderPanel(); renderDatalists(); renderQuick(); renderCanvasBar(); draw(); }
 function selectEvent(id) { S.evId = id; if (id != null) S.tab = 'event'; { const e = curEvent(); if (e) { S.evType = e.event.type; e.conditions.forEach(c => S.open.add('c' + c.id)); } } renderList(); renderTabs(); renderPanel(); renderQuick(); draw(); }
-function selectScript(i) { S.cur = i; const e = cur() && (evs(S.evType)[0] || sc().events[0]); if (e) S.evType = e.event.type; S.evId = e ? e.event.id : null; renderAll(); }
+function selectScript(i) { S.cur = i; testJob++; S.test = null; S.batch = null; S.testBusy = false; const e = cur() && (evs(S.evType)[0] || sc().events[0]); if (e) S.evType = e.event.type; S.evId = e ? e.event.id : null; renderAll(); }
 
 function renderBar() {
   const s = $('scriptSel'); s.replaceChildren(...S.scripts.map((x, i) => h('option', { value: i, selected: i === S.cur }, x.data.scenario.scenario.name || '(no name)')));
@@ -524,7 +540,7 @@ let problems = [];
 function renderList() {
   const ul = $('evlist'); if (!cur()) return ul.replaceChildren();
   problems = validate(cur()); renderEvTabs();
-  const bad = new Set(problems.filter(p => p.lvl === 'E').map(p => p.evId)), f = $('evFilter').value.toLowerCase(), list = evs(S.evType);
+  const bad = new Set(problems.filter(p => p.lvl === 'E').map(p => p.evId)), f = $('evFilter').value.toLowerCase(), list = evs(S.evType), tn = testNow();
   ul.replaceChildren(...list.map((ev, i) => {
     const e = ev.event; if (f && !e.name.toLowerCase().includes(f)) return null;
     return h('li', { class: (e.id === S.evId ? 'on ' : '') + (e.enabledOnStart === false ? 'off' : ''), draggable: true, title: e.enabledOnStart === false ? 'Disabled on start' : 'Enabled on start',
@@ -533,7 +549,7 @@ function renderList() {
       ondragover: d => { d.preventDefault(); d.currentTarget.classList.add('over'); },
       ondragleave: d => d.currentTarget.classList.remove('over'),
       ondrop: d => { d.preventDefault(); moveEvent(+d.dataTransfer.getData('text/plain'), e.id); } },
-      h('span', { class: 'ix' }, i), ev.conditions.slice(0, 2).map(condThumb), h('span', { class: 'nm' }, e.name || '(no name)'), bad.has(e.id) && h('span', { class: 'pb', title: 'Has problems' }, '!'),
+      h('span', { class: 'ix' }, i), tn && tn.results.get(e.id) && h('span', { class: 'td ' + tn.results.get(e.id).status, title: 'Test: ' + TEST_ST[tn.results.get(e.id).status][1] }), ev.conditions.slice(0, 2).map(condThumb), h('span', { class: 'nm' }, e.name || '(no name)'), bad.has(e.id) && h('span', { class: 'pb', title: 'Has problems' }, '!'),
       h('span', { class: 'tag' }, `${ev.conditions.length}c ${ev.actions.length}a`));
   }));
 }
@@ -544,15 +560,15 @@ function moveEvent(id, beforeId) {
 function renderTabs() {
   if (!cur()) return $('rTabs').replaceChildren();
   const nE = problems.filter(p => p.lvl === 'E').length, nW = problems.length - nE;
-  const tabs = [['event', 'Event'], ['counters', `Counters (${sc().counters.length})`], ['menu', `Menu (${cur().data.menu.length})`], ['modules', `Modules (${cur().data.includes.length})`], ['script', 'Script'], ['problems', `Problems (${nE}${nW ? '+' + nW : ''})`]];
-  $('rTabs').replaceChildren(...tabs.map(([t, l]) => h('button', { class: (S.tab === t ? 'on ' : '') + (t === 'problems' && nE ? 'bad' : ''), onclick: () => { S.tab = t; renderTabs(); renderPanel(); } }, l)));
+  const tabs = [['event', 'Event'], ['test', 'Test'], ['counters', `Counters (${sc().counters.length})`], ['menu', `Menu (${cur().data.menu.length})`], ['modules', `Modules (${cur().data.includes.length})`], ['script', 'Script'], ['problems', `Problems (${nE}${nW ? '+' + nW : ''})`]];
+  $('rTabs').replaceChildren(...tabs.map(([t, l]) => h('button', { class: (S.tab === t ? 'on ' : '') + (t === 'problems' && nE ? 'bad' : ''), onclick: () => { S.tab = t; if (t === 'test' && S.evType !== 'IMAGE_EVENT') { S.evType = 'IMAGE_EVENT'; renderList(); } renderTabs(); renderPanel(); draw(); if (t === 'test' && !testNow() && S.shotCanvas) runTest(); } }, l)));
 }
 function renderPanel() {
   const p = $('panel'), y = p.scrollTop;
   if (!cur()) return p.replaceChildren(h('p', { class: 'mu' }, 'Create a new script or open an exported zip to begin.'));
   const ev = curEvent();
   const body = S.tab === 'event' ? (ev ? eventEditor(ev) : h('p', { class: 'mu' }, 'Select an event on the left, or add one.'))
-    : S.tab === 'counters' ? countersEditor() : S.tab === 'menu' ? menuEditor() : S.tab === 'modules' ? modulesEditor() : S.tab === 'script' ? scriptEditor() : problemsView();
+    : S.tab === 'test' ? testView() : S.tab === 'counters' ? countersEditor() : S.tab === 'menu' ? menuEditor() : S.tab === 'modules' ? modulesEditor() : S.tab === 'script' ? scriptEditor() : problemsView();
   p.replaceChildren(...[body].flat(9).filter(Boolean)); p.scrollTop = y;
 }
 function card(key, title, summary, body, tools, thumb) {
@@ -825,6 +841,273 @@ function problemsView() {
     h('b', { class: p.lvl === 'E' ? 'er' : 'wa' }, p.lvl === 'E' ? 'Error ' : 'Warning '), p.evName != null && h('span', { class: 'tag' }, p.evName), ' ', p.msg));
 }
 
+/* ---------- test: the app's detection (core/smart/detection + ScalingManager + ConditionsVerifier) redone on a screenshot ----------
+   Image: OpenCV TM_CCOEFF_NORMED on grey, best score must be above (100 - threshold) %, then the mean HSV colour of the
+   candidate must be within threshold of the image's. Colour: mean RGB of the area against the colour. Text and number need OCR. */
+const SDIV = new Int32Array(256), HDIV = new Int32Array(256);
+{ const rnd = v => { const f = Math.floor(v), d = v - f; return d > .5 ? f + 1 : d < .5 ? f : f + (f & 1); };
+  for (let i = 1; i < 256; i++) { SDIV[i] = rnd((255 << 12) / i); HDIV[i] = rnd((180 << 12) / (6 * i)); } }
+const TEST_ST = { fire: ['FIRES', 'matches and fires'], late: ['matches', 'matches, but an earlier event fires first'], off: ['matches · off', 'matches, but the event is disabled on start'],
+  ocr: ['needs OCR', 'depends on a text or number condition, not checked here'], no: ['no', 'does not match'] };
+function toGray(d, n) { const g = new Uint8Array(n); for (let i = 0, p = 0; i < n; i++, p += 4) g[i] = (d[p] * 9798 + d[p + 1] * 19235 + d[p + 2] * 3735 + 16384) >> 15; return g; }
+function toHsv(d, n) {
+  const o = new Uint8Array(n * 3);
+  for (let i = 0, p = 0, q = 0; i < n; i++, p += 4, q += 3) {
+    const r = d[p], g = d[p + 1], b = d[p + 2], v = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), df = v - mn;
+    let hh = v === r ? g - b : v === g ? b - r + 2 * df : r - g + 4 * df;
+    hh = (hh * HDIV[df] + 2048) >> 12; if (hh < 0) hh += 180;
+    o[q] = hh; o[q + 1] = (df * SDIV[v] + 2048) >> 12; o[q + 2] = v;
+  }
+  return o;
+}
+/* Sums and sums of squares of the grey image above and left of each pixel. Also runs in the workers: must stay self-contained. */
+function integrals(gray, w, hh) {
+  const s = w + 1, i1 = new Float64Array(s * (hh + 1)), i2 = new Float64Array(s * (hh + 1));
+  for (let y = 0; y < hh; y++) { let a = 0, b = 0; for (let x = 0; x < w; x++) { const v = gray[y * w + x]; a += v; b += v * v; const k = (y + 1) * s + x + 1; i1[k] = i1[k - s] + a; i2[k] = i2[k - s] + b; } }
+  return { i1, i2 };
+}
+/* The screen as the app sees it: scaled down when the longest side is above the script's detection quality. */
+function frameOf(canvas, quality) {
+  const f0 = canvas._frame; if (f0 && f0.q === quality) return f0;
+  const ratio = Math.max(W, H) <= quality ? 1 : quality / Math.max(W, H), w = ratio === 1 ? W : Math.round(W * ratio), hh = ratio === 1 ? H : Math.round(H * ratio);
+  let src = canvas; if (ratio !== 1) { src = mkCanvas(w, hh); const x = src.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(canvas, 0, 0, w, hh); }
+  const d = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, hh).data, gray = toGray(d, w * hh), it = integrals(gray, w, hh);
+  return canvas._frame = { q: quality, ratio, w, h: hh, d, gray, i1: it.i1, i2: it.i2, hsv: null, cache: new Map(), bytes: 0 };
+}
+function tplOf(im, tw, th) {
+  const key = tw + 'x' + th; im.tpl = im.tpl || {}; if (im.tpl[key]) return im.tpl[key];
+  let d = im.rgba, approx = false;
+  if (im.w !== tw || im.h !== th) { const c = mkCanvas(tw, th), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im.canvas, 0, 0, tw, th); d = x.getImageData(0, 0, tw, th).data; approx = true; }
+  const n = tw * th, gray = toGray(d, n), hsv = toHsv(d, n), hm = [0, 0, 0]; let sum = 0, v = 0;
+  for (let i = 0; i < n; i++) { sum += gray[i]; hm[0] += hsv[i * 3]; hm[1] += hsv[i * 3 + 1]; hm[2] += hsv[i * 3 + 2]; }
+  const mean = sum / n; for (let i = 0; i < n; i++) v += (gray[i] - mean) * (gray[i] - mean);
+  return im.tpl[key] = { w: tw, h: th, gray, mean, norm: Math.sqrt(v), flat: v / n < 2.220446049250313e-16, hsvMean: hm.map(x => x / n), approx };
+}
+const tick = () => new Promise(r => setTimeout(r));
+/* cv::matchTemplate(TM_CCOEFF_NORMED) of the template over the rw x rh positions starting at x0,y0. Also runs in the workers: must stay self-contained. */
+function corrCore(g, fw, I1, I2, tg, tw, th, tm, tn, x0, y0, rw, rh) {
+  const out = new Float32Array(rw * rh), s = fw + 1, inv = 1 / (tw * th);
+  for (let y = 0; y < rh; y++) {
+    const fy = y0 + y;
+    for (let x = 0; x < rw; x++) {
+      const fx = x0 + x; let acc = 0;
+      for (let j = 0; j < th; j++) { const p = (fy + j) * fw + fx, q = j * tw; let a = 0; for (let i = 0; i < tw; i++) a += g[p + i] * tg[q + i]; acc += a; }
+      const a = fy * s + fx, b = a + tw, c = a + th * s, e = c + tw, sum = I1[e] - I1[b] - I1[c] + I1[a], sum2 = I2[e] - I2[b] - I2[c] + I2[a];
+      const num = acc - sum * tm, diff2 = Math.max(sum2 - sum * sum * inv, 0), t = diff2 <= Math.min(0.5, 10 * 1.1920929e-7 * sum2) ? 0 : Math.sqrt(diff2) * tn, an = Math.abs(num);
+      out[y * rw + x] = an < t ? num / t : an < t * 1.125 ? (num > 0 ? 1 : -1) : 0;
+    }
+  }
+  return out;
+}
+/* Background workers for the large searches (whole screen, wide areas). Without them the page does the work itself, in slices. */
+const POOL = { ws: null, q: [] };
+function poolInit() {
+  if (POOL.ws) return POOL.ws.length; POOL.ws = [];
+  try {
+    const src = `${integrals}
+${corrCore}
+let F=null;onmessage=e=>{const m=e.data;if(m.f){const i=integrals(m.f.gray,m.f.w,m.f.h);F={g:m.f.gray,w:m.f.w,i1:i.i1,i2:i.i2};return;}const o=corrCore(F.g,F.w,F.i1,F.i2,m.tg,m.tw,m.th,m.tm,m.tn,m.x0,m.y0,m.rw,m.rh);postMessage(o,[o.buffer]);};`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), n = clamp((navigator.hardwareConcurrency || 4) - 1, 1, 8);
+    for (let i = 0; i < n; i++) {
+      const w = new Worker(url); w.task = null; w.frame = null;
+      w.onmessage = e => { const t = w.task; w.task = null; t && t.res(e.data); pump(); };
+      w.onerror = e => { e.preventDefault && e.preventDefault(); const ws = POOL.ws, q = POOL.q; POOL.ws = []; POOL.q = []; for (const x of ws) { x.terminate(); x.task && q.unshift(x.task); } for (const t of q) correlateMain(t.F, t.m, t.job).then(t.res); };
+      POOL.ws.push(w);
+    }
+  } catch (e) { POOL.ws = []; }
+  return POOL.ws.length;
+}
+function pump() {
+  for (const w of POOL.ws) {
+    if (w.task) continue; let t; while ((t = POOL.q.shift()) && t.job.id !== testJob) t.res(null);
+    if (!t) return; w.task = t;
+    if (w.frame !== t.F) { w.frame = t.F; w.postMessage({ f: { gray: t.F.gray, w: t.F.w, h: t.F.h } }); }
+    w.postMessage(t.m);
+  }
+}
+async function correlateMain(F, m, job) {
+  const out = new Float32Array(m.rw * m.rh), band = Math.max(1, Math.floor(4e6 / (m.rw * m.tw * m.th)));
+  for (let y = 0; y < m.rh; y += band) {
+    if (performance.now() - job.t > 40) { await tick(); if (job.id !== testJob) return null; job.t = performance.now(); }
+    const n = Math.min(band, m.rh - y); out.set(corrCore(F.gray, F.w, F.i1, F.i2, m.tg, m.tw, m.th, m.tm, m.tn, m.x0, m.y0 + y, m.rw, n), y * m.rw);
+  }
+  return out;
+}
+/* Resolves to the scores, or to null when the job is cancelled. */
+function correlate(F, T, x0, y0, rw, rh, job) {
+  if (T.flat) return Promise.resolve(new Float32Array(rw * rh).fill(1));
+  const m = { tg: T.gray, tw: T.w, th: T.h, tm: T.mean, tn: T.norm, x0, y0, rw, rh };
+  if (rw * rh * T.w * T.h < 3e5) return Promise.resolve(corrCore(F.gray, F.w, F.i1, F.i2, m.tg, m.tw, m.th, m.tm, m.tn, x0, y0, rw, rh));
+  if (!poolInit()) return correlateMain(F, m, job);
+  return new Promise(res => { POOL.q.push({ F, m, job, res }); pump(); });
+}
+function hsvDiffAt(F, x, y, w, hh, tm) {
+  const hs = F.hsv || (F.hsv = toHsv(F.d, F.w * F.h)); let a = 0, b = 0, c = 0;
+  for (let j = 0; j < hh; j++) { let p = ((y + j) * F.w + x) * 3; for (let i = 0; i < w; i++, p += 3) { a += hs[p]; b += hs[p + 1]; c += hs[p + 2]; } }
+  const n = w * hh; let hd = Math.abs(a / n - tm[0]); if (hd > 90) hd = 180 - hd;
+  return (hd / 90 + Math.abs(b / n - tm[1]) / 255 + Math.abs(c / n - tm[2]) / 255) * (100 / 3);
+}
+function sRect(l, t, r, b, k) { if (k === 1) return { l, t, r, b }; const x = Math.round(l * k), y = Math.round(t * k); return { l: x, t: y, r: x + Math.round((r - l) * k), b: y + Math.round((b - t) * k) }; }
+const usRect = (a, k) => k === 1 ? a : { l: Math.round(a.l / k), t: Math.round(a.t / k), r: Math.round(a.r / k), b: Math.round(a.b / k) };
+const thrOf = c => clamp(c.threshold ?? 0, 0, 20); // the importer and the app's editor both limit the threshold to 0..20
+async function testImage(script, F, c, job) {
+  const want = c.shouldBeDetected !== false, im = script.images.get(c.path), thr = thrOf(c);
+  if (!im || c.areaLeft == null) return { kind: 'image', thr, detected: false, fulfilled: false, invalid: 'No image: the app treats this condition as not fulfilled.' };
+  const ia = sRect(c.areaLeft, c.areaTop, c.areaRight, c.areaBottom, F.ratio), tw = ia.r - ia.l, th = ia.b - ia.t, dt = c.detectionType ?? 1;
+  const grow = a => ({ l: clamp(a.l - 1, 0, F.w), t: clamp(a.t - 1, 0, F.h), r: clamp(a.r + 1, 0, F.w), b: clamp(a.b + 1, 0, F.h) });
+  if (dt === 3 && c.detectionAreaLeft == null) return { kind: 'image', thr, detected: false, fulfilled: false, invalid: 'No detection area defined.' };
+  const da = dt === 2 ? { l: 0, t: 0, r: F.w, b: F.h } : dt === 3 ? grow(sRect(c.detectionAreaLeft, c.detectionAreaTop, c.detectionAreaRight, c.detectionAreaBottom, F.ratio)) : grow(ia), dw = da.r - da.l, dh = da.b - da.t;
+  if (tw < 1 || th < 1 || dw < 1 || dh < 1 || tw > dw || th > dh) return { kind: 'image', thr, detected: false, fulfilled: !want, invalid: `The image (${tw}×${th}) does not fit in its detection area (${Math.max(dw, 0)}×${Math.max(dh, 0)}): the app never detects it.` };
+  const T = tplOf(im, tw, th), rw = dw - tw + 1, rh = dh - th + 1, key = `${c.path}|${tw}x${th}|${da.l},${da.t},${dw},${dh}`;
+  let R = F.cache.get(key); // the scores, or the promise of them while another condition with the same image and area is being searched
+  if (!R) { R = correlate(F, T, da.l, da.t, rw, rh, job); F.cache.set(key, R);
+    R.then(a => { if (F.cache.get(key) !== R) return; if (a && F.bytes + a.byteLength < 160e6) { F.cache.set(key, a); F.bytes += a.byteLength; } else F.cache.delete(key); }); }
+  R = await R; if (!R) return null;
+  let M = R, best = null, hit = null;
+  for (let tries = 0; tries < 4000; tries++) {
+    let mv = M[0], mi = 0; for (let i = 1; i < M.length; i++) if (M[i] > mv) { mv = M[i]; mi = i; }
+    const mx = mi % rw, my = (mi - mx) / rw, ok = mv > (100 - thr) / 100, cand = { conf: mv, x: da.l + mx, y: da.t + my, cd: !best || ok ? hsvDiffAt(F, da.l + mx, da.t + my, tw, th, T.hsvMean) : null };
+    if (!best) best = cand;
+    if (!ok) break;
+    if (cand.cd <= thr) { hit = cand; break; }
+    if (M === R) M = R.slice();
+    for (let j = my; j < Math.min(rh, my + th); j++) M.fill(0, j * rw + mx, j * rw + Math.min(rw, mx + tw));
+  }
+  const p = hit || best, k = F.ratio;
+  return { kind: 'image', thr, detected: !!hit, fulfilled: !!hit === want, conf: p.conf, cd: p.cd, rect: usRect({ l: p.x, t: p.y, r: p.x + tw, b: p.y + th }, k), area: usRect(da, k),
+    need: Math.max(Math.floor(100 * (1 - best.conf) + 1e-9) + 1, Math.ceil(best.cd - 1e-9)), flat: T.flat, approx: T.approx || k !== 1 };
+}
+function testColor(F, c) {
+  const want = c.shouldBeDetected !== false, thr = thrOf(c);
+  if (c.detectionAreaLeft == null) return { kind: 'color', thr, detected: false, fulfilled: false, invalid: 'No area defined.' };
+  const a = sRect(c.detectionAreaLeft, c.detectionAreaTop, c.detectionAreaRight, c.detectionAreaBottom, F.ratio);
+  a.l = clamp(a.l, 0, F.w); a.r = clamp(a.r, 0, F.w); a.t = clamp(a.t, 0, F.h); a.b = clamp(a.b, 0, F.h);
+  if (a.l !== 0 && a.l === a.r) a.r = a.l + 1; if (a.t !== 0 && a.t === a.b) a.b = a.t + 1;
+  const w = a.r - a.l, hh = a.b - a.t;
+  if (w < 1 || hh < 1 || a.r > F.w || a.b > F.h) return { kind: 'color', thr, detected: false, fulfilled: !want, invalid: 'The area is empty or outside the screen: the app never detects it.' };
+  let r = 0, g = 0, b = 0; const d = F.d;
+  for (let j = 0; j < hh; j++) { let p = ((a.t + j) * F.w + a.l) * 4; for (let i = 0; i < w; i++, p += 4) { r += d[p]; g += d[p + 1]; b += d[p + 2]; } }
+  const n = w * hh, v = c.colorRgba | 0, mean = [r / n, g / n, b / n], diff = (Math.abs(mean[0] - ((v >> 16) & 255)) + Math.abs(mean[1] - ((v >> 8) & 255)) + Math.abs(mean[2] - (v & 255))) / 765, det = diff * 100 <= thr;
+  return { kind: 'color', thr, detected: det, fulfilled: det === want, conf: 1 - diff, diff: diff * 100, mean, rect: usRect(a, F.ratio), need: Math.ceil(diff * 100 - 1e-9), approx: F.ratio !== 1 };
+}
+/* Every condition is evaluated (the app stops at the first one that decides), the outcome is the same. */
+async function testEvent(script, F, ev, job) {
+  const conds = [];
+  for (const c of ev.conditions) {
+    const r = c.type === 'ON_IMAGE_DETECTED' ? await testImage(script, F, c, job) : c.type === 'ON_COLOR_DETECTED' ? testColor(F, c) : { kind: 'ocr', fulfilled: null };
+    if (!r) return null; conds.push(r);
+  }
+  const f = conds.map(r => r.fulfilled), and = ev.event.conditionOperator !== 2;
+  return { conds, fulfilled: !f.length ? false : and ? (f.includes(false) ? false : f.includes(null) ? null : true) : (f.includes(true) ? true : f.includes(null) ? null : false) };
+}
+/* One detection pass of the screen events, in priority order, on one 960x540 canvas. */
+async function computeTest(script, canvas, opt, job) {
+  const t0 = performance.now(), F = frameOf(canvas, script.data.scenario.scenario.detectionQuality ?? 1200), list = script.data.scenario.events.filter(e => e.event.type === 'IMAGE_EVENT'), results = new Map(), fired = [];
+  let done = 0; const rs = await Promise.all(list.map(ev => testEvent(script, F, ev, job).then(r => { job.progress && job.progress(++done, list.length); return r; })));
+  if (rs.includes(null) || job.id !== testJob) return null; list.forEach((ev, i) => results.set(ev.event.id, rs[i]));
+  let stop = null;
+  for (const ev of list) {
+    const r = results.get(ev.event.id), en = opt.all || ev.event.enabledOnStart !== false;
+    r.status = r.fulfilled === false ? 'no' : r.fulfilled === null ? 'ocr' : !en ? 'off' : stop ? 'late' : 'fire';
+    if (r.status === 'late') r.by = stop.event.name;
+    if (r.status === 'fire') { fired.push(ev.event.id); if (!ev.event.keepDetecting) stop = ev; }
+  }
+  return { results, fired, n: list.length, ratio: F.ratio, ms: Math.round(performance.now() - t0) };
+}
+let testJob = 0, testT = 0;
+const testNow = () => S.test && S.test.results && S.test.shot === S.shot && S.test.script === cur() ? S.test : null;
+function refreshTest() { if (S.tab === 'test') renderPanel(); renderList(); draw(); }
+function retest() { if (S.batch) S.batch.stale = true; if (!S.test || S.test.error) return; clearTimeout(testT); testT = setTimeout(() => { if (S.test && !S.test.error && S.shotCanvas) runTest(); }, 500); }
+async function runTest() {
+  if (!cur()) return; const job = { id: ++testJob, t: performance.now() }, c = S.shotCanvas;
+  if (!c || c.width !== W || c.height !== H) {
+    S.testBusy = false; S.test = { error: !c ? 'Load a screenshot first.' : `This screenshot is ${c.width}×${c.height}. A test needs a ${W}×${H} screenshot, the size the script runs at.` }; return refreshTest(); }
+  job.progress = (i, n) => { const e = $('tprog'); if (e) e.textContent = `Testing… ${i}/${n} events`; };
+  S.testBusy = true; if (S.tab === 'test' && !$('tprog')) renderPanel();
+  const shot = S.shot, script = cur(), r = await computeTest(script, c, S.testOpt, job); if (!r || job.id !== testJob) return;
+  S.testBusy = false; S.test = { ...r, shot, script }; refreshTest();
+}
+async function runBatch() {
+  if (!cur() || !S.shots.length) return; const job = { id: ++testJob, t: performance.now() }, script = cur(), b = S.batch = { rows: [], total: S.shots.length, done: false, stale: false };
+  S.testBusy = false;
+  for (let i = 0; i < S.shots.length; i++) {
+    let cv = i === S.shot ? S.shotCanvas : null;
+    if (!cv) { const bmp = await createImageBitmap(S.shots[i].file, { colorSpaceConversion: 'none' }); cv = mkCanvas(bmp.width, bmp.height); cv.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0); bmp.close && bmp.close(); }
+    if (cv.width !== W || cv.height !== H) b.rows.push({ i, skip: `${cv.width}×${cv.height}, not tested` });
+    else { const r = await computeTest(script, cv, S.testOpt, job); if (!r || job.id !== testJob) { if (S.batch === b) { b.done = true; b.stopped = true; if (S.tab === 'test') renderPanel(); } return; }
+      const name = id => script.data.scenario.events.find(e => e.event.id === id)?.event.name || '?';
+      b.rows.push({ i, fired: r.fired.map(name), match: [...r.results.values()].filter(x => x.fulfilled === true).length, ocr: [...r.results.values()].filter(x => x.fulfilled === null).length });
+      if (i === S.shot) S.test = { ...r, shot: i, script }; }
+    if (S.tab === 'test') renderPanel();
+  }
+  b.done = true; refreshTest();
+}
+const pct = v => (Math.floor(v * 1000) / 10).toFixed(1) + '%';
+function condResultText(c, r) {
+  if (r.kind === 'ocr') return 'Not checked: text and number conditions need the app’s OCR.';
+  if (r.invalid) return r.invalid;
+  const want = c.shouldBeDetected !== false, tail = (want ? '' : r.detected ? ' The event wants it absent, so this condition fails.' : ' The event wants it absent, so this condition is fulfilled.') + (r.approx ? ' (approximate: the image is rescaled)' : '');
+  const need = n => n > 20 ? `it would need threshold ${n}, above the app’s maximum of 20` : `it would be found with threshold ${n}`;
+  if (r.kind === 'color') { const m = r.mean.map(Math.round);
+    return `Area colour is rgb(${m}), ${r.diff.toFixed(1)}% away from the wanted colour (max ${r.thr}%): ${r.detected ? 'detected.' : 'not detected, ' + need(r.need) + '.'}` + tail; }
+  const where = `${r.rect.l},${r.rect.t}`, shape = `shape ${pct(r.conf)} (must be above ${100 - r.thr}%)`, col = r.cd == null ? '' : `, colour difference ${r.cd.toFixed(1)} (max ${r.thr})`;
+  return (r.detected ? `Found at ${where}: ${shape}${col}.` : `Not found. Best candidate at ${where}: ${shape}${col}; ${r.thr === 0 ? 'threshold 0 can never match, ' : ''}${need(r.need)}.`) + (r.flat ? ' Flat image: only the colour counts.' : '') + tail;
+}
+function testView() {
+  const o = S.testOpt, t = S.test, tn = testNow(), out = [], rerun = () => { renderPanel(); if (S.shotCanvas) runTest(); };
+  out.push(h('div', { class: 'row' }, btn('Test a screenshot…', () => $('fTest').click(), 'pri', 'Load one or more screenshots and test the first one'), btn('Run again', () => runTest(), '', 'Test the screenshot shown in the middle'),
+    S.shots.length > 1 && btn(`Test all ${S.shots.length} screenshots`, runBatch, '', 'Which event fires on each loaded screenshot')));
+  out.push(h('div', { class: 'row' }, h('select', { title: 'Which events take part', onchange: e => { o.all = e.target.value === '1'; rerun(); } }, h('option', { value: '0', selected: !o.all }, 'Events enabled on start'), h('option', { value: '1', selected: o.all }, 'All events, as if all were enabled')),
+    h('label', {}, h('input', { type: 'checkbox', checked: o.only, onchange: e => { o.only = e.target.checked; renderPanel(); } }), ' only matching'),
+    h('label', {}, h('input', { type: 'checkbox', checked: o.overlay, onchange: e => { o.overlay = e.target.checked; draw(); } }), ' draw all matches')));
+  if (S.testBusy) out.push(h('p', { id: 'tprog', class: 'wa' }, 'Testing…'));
+  if (t && t.error) out.push(h('p', { class: 'er' }, t.error));
+  else if (!tn) { if (!S.testBusy) out.push(h('p', { class: 'mu' }, S.shotCanvas ? 'Press “Run again” to test the screenshot shown in the middle.' : 'Load a 960×540 screenshot to see which events of this script match it, how close each condition is, and which event would fire.')); }
+  else {
+    const list = evs('IMAGE_EVENT'), nm = id => list.find(e => e.event.id === id)?.event.name || '?', rs = [...tn.results.values()], nMatch = rs.filter(r => r.fulfilled === true).length, nOcr = rs.filter(r => r.fulfilled === null).length;
+    out.push(h('div', { class: 'tsum' }, h('div', {}, h('b', {}, S.shots[tn.shot]?.name || 'screenshot'), h('span', { class: 'mu' }, ` · ${tn.n} screen events · ${tn.ms} ms`)),
+      tn.fired.length ? h('div', { class: 'ok' }, h('b', {}, 'Fires: '), tn.fired.map(nm).join(' → ')) : h('div', { class: 'wa' }, h('b', {}, 'No event fires'), o.all ? ' on this screenshot.' : ' among the events enabled on start.'),
+      h('div', { class: 'mu' }, `${nMatch} event(s) match${nOcr ? `, ${nOcr} depend on text/number conditions (not checked)` : ''}.`),
+      tn.ratio !== 1 && h('div', { class: 'wa' }, `Detection quality ${sc().scenario.detectionQuality} is below 960: the app scales the screen to ${Math.round(tn.ratio * 100)}%. Scores here are approximate.`)));
+    let shown = 0;
+    list.forEach((ev, i) => {
+      const r = tn.results.get(ev.event.id); if (!r) return; const sel = ev.event.id === S.evId; if (o.only && r.status === 'no' && !sel) return; shown++;
+      out.push(h('div', { class: 'trow' + (sel ? ' on' : ''), title: TEST_ST[r.status][1] + (r.by ? `: ${r.by}` : ''), onclick: () => { S.evId = sel ? null : ev.event.id; S.evType = 'IMAGE_EVENT'; renderList(); renderPanel(); renderQuick(); draw(); } },
+        h('span', { class: 'ix' }, i), h('span', { class: 'bdg ' + r.status }, TEST_ST[r.status][0]), ev.conditions.slice(0, 2).map(condThumb), h('span', { class: 'nm' }, ev.event.name || '(no name)'),
+        h('span', { class: 'sc' }, r.conds.map((x, k) => x.conf == null ? null : h('span', { class: x.fulfilled ? 'ok' : 'er', title: ev.conditions[k].name || '' }, ' ' + pct(x.conf))))));
+      if (sel) out.push(h('div', { class: 'tdet' },
+        h('div', { class: 'mu' }, `${ev.event.conditionOperator === 2 ? 'ONE condition is enough (OR)' : 'ALL conditions are needed (AND)'} · ${TEST_ST[r.status][1]}${r.by ? ` (${r.by})` : ''}${ev.event.keepDetecting ? ' · keeps detecting the next events' : ''}`),
+        ev.conditions.map((c, k) => h('div', { class: 'cl' }, h('b', { class: r.conds[k].fulfilled === null ? 'mu' : r.conds[k].fulfilled ? 'ok' : 'er' }, r.conds[k].fulfilled === null ? '?' : r.conds[k].fulfilled ? '✓' : '✗'), condThumb(c),
+          h('span', {}, h('b', {}, `${k + 1} ${c.name || condLabel(c.type)}: `), condResultText(c, r.conds[k])))),
+        btn('Edit this event', () => selectEvent(ev.event.id))));
+    });
+    if (!shown) out.push(h('p', { class: 'mu' }, 'No event matches. Untick “only matching” to see how close each event is.'));
+  }
+  const b = S.batch;
+  if (b) out.push(h('h3', {}, 'All screenshots', h('span', { class: 'mu', style: 'font-weight:400' }, b.done ? (b.stopped ? '(stopped)' : b.stale ? '(the script changed since)' : '') : `${b.rows.length}/${b.total}…`)),
+    b.rows.map(x => h('div', { class: 'trow' + (x.i === S.shot ? ' on' : ''), onclick: () => selectShot(x.i) }, h('span', { class: 'nm', title: S.shots[x.i]?.name }, (S.shots[x.i]?.name || '').split(/[\\/]/).pop()),
+      x.skip ? h('span', { class: 'er' }, x.skip) : x.fired.length ? h('span', { class: 'ok', style: 'max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', title: x.fired.join(' → ') }, x.fired.join(' → ')) : h('span', { class: 'wa' }, 'nothing fires'),
+      !x.skip && h('span', { class: 'tag' }, `${x.match} match`))));
+  out.push(h('p', { class: 'mu', style: 'margin-top:14px' }, 'This is one detection pass on one picture, with the same rules as the app: screen events in list order, the first fulfilled one fires and stops the pass unless it keeps detecting. Events toggled on or off while the script runs, cooldowns, counters and trigger events are not simulated. Text and number conditions are not checked.'));
+  return out;
+}
+function drawTest(g, tn, label) {
+  const box = (r, col, dash, w) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.strokeRect(r.l - .5, r.t - .5, r.r - r.l + 1, r.b - r.t + 1); g.setLineDash([]); };
+  for (const ev of evs('IMAGE_EVENT')) {
+    const r = tn.results.get(ev.event.id); if (!r) continue; const sel = ev.event.id === S.evId;
+    if (sel) continue;
+    if (S.testOpt.overlay && r.fulfilled === true) { const col = r.status === 'fire' ? '#4ad07d' : '#f0b74a'; let named = false;
+      r.conds.forEach(x => { if (x.detected && x.rect) { box(x.rect, col, [], r.status === 'fire' ? 2 : 1); if (!named) { label(ev.event.name || '?', x.rect.l, x.rect.t - 2, col); named = true; } } }); }
+  }
+  const ev = curEvent(), r = ev && tn.results.get(ev.event.id);
+  if (r) r.conds.forEach((x, k) => {
+    if (!x.rect) return; const c = ev.conditions[k];
+    if (x.kind === 'image' && x.area && (c.detectionType ?? 1) === 3) box(x.area, '#9aa3b5', [2, 3], 1);
+    const col = x.detected ? '#4ad07d' : '#ff9d4a'; box(x.rect, col, x.detected ? [] : [5, 4], 2);
+    label(`${x.detected ? '✓' : '✗'} ${k + 1} ${c.name || ''} ${pct(x.conf)}`, x.rect.l, x.rect.t - 2, col);
+  });
+}
+
 /* ---------- screenshots & canvas ---------- */
 function addShots(files) {
   const list = [...files].filter(f => /\.(png|jpe?g|webp|bmp)$/i.test(f.name)).sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
@@ -842,6 +1125,7 @@ async function selectShot(i) {
   S.bmp = bmp; S.shotCanvas = mkCanvas(bmp.width, bmp.height); S.shotCanvas.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0);
   [...$('shots').children].forEach((f, k) => f.classList.toggle('on', k === i)); $('shots').children[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   renderCanvasBar(); draw();
+  if (S.tab === 'test' && cur()) runTest(); else if (S.test) renderList();
 }
 function pixelAt(x, y) {
   const c = S.shotCanvas; if (!c) return null;
@@ -861,10 +1145,10 @@ function draw() {
   const cv = $('cv'), g = cv.getContext('2d'); g.setLineDash([]); g.clearRect(0, 0, W, H);
   if (S.bmp) g.drawImage(S.bmp, 0, 0, W, H); else { g.fillStyle = '#111'; g.fillRect(0, 0, W, H); g.fillStyle = '#666'; g.font = '16px Segoe UI'; g.textAlign = 'center'; g.fillText('No screenshot loaded — condition images are shown at their position', W / 2, H - 14); g.textAlign = 'left'; }
   const label = (t, x, y, col) => { g.font = '11px Segoe UI'; const w = g.measureText(t).width + 6; x = clamp(x, 0, W - w); y = clamp(y, 13, H - 2); g.fillStyle = '#000b'; g.fillRect(x, y - 12, w, 14); g.fillStyle = col; g.fillText(t, x + 3, y - 1); };
-  const ev = curEvent();
+  const ev = curEvent(), tn = S.tab === 'test' ? testNow() : null;
   if (ev) {
     if (S.show.tpl || !S.bmp) for (const c of ev.conditions) { const im = c.type === 'ON_IMAGE_DETECTED' && cur().images.get(c.path); if (im && c.areaLeft != null) g.drawImage(im.canvas, c.areaLeft, c.areaTop); }
-    if (S.show.areas) ev.conditions.forEach((c, i) => {
+    if (S.show.areas && !tn) ev.conditions.forEach((c, i) => {
       const col = c.shouldBeDetected === false ? '#ff6b6b' : '#4ad07d', r = condRect(c); g.lineWidth = 1.5; g.strokeStyle = col;
       if (c.type === 'ON_IMAGE_DETECTED') { if (r) { g.setLineDash([]); g.strokeRect(r.l - .5, r.t - .5, r.r - r.l + 1, r.b - r.t + 1); label(`${i + 1} ${c.name || ''}`, r.l, r.t - 2, col); }
         if (c.detectionType === 3 && c.detectionAreaLeft != null) { g.setLineDash([5, 4]); g.strokeRect(c.detectionAreaLeft - .5, c.detectionAreaTop - .5, c.detectionAreaRight - c.detectionAreaLeft + 1, c.detectionAreaBottom - c.detectionAreaTop + 1); } }
@@ -883,6 +1167,7 @@ function draw() {
       }
     });
   }
+  if (tn) drawTest(g, tn, label);
   const r = S.drag ? rectOf(S.drag.a, S.drag.b) : S.sel;
   if (r) { g.strokeStyle = '#ffd84a'; g.lineWidth = 1; g.setLineDash([4, 3]); g.strokeRect(r.l - .5, r.t - .5, r.r - r.l + 1, r.b - r.t + 1); g.setLineDash([]); label(`${r.r - r.l}×${r.b - r.t}`, r.l, r.b + 14, '#ffd84a'); }
   if (S.pt && !S.drag) { g.strokeStyle = '#ffd84a'; g.lineWidth = 1; g.beginPath(); g.moveTo(S.pt.x - 9, S.pt.y + .5); g.lineTo(S.pt.x + 10, S.pt.y + .5); g.moveTo(S.pt.x + .5, S.pt.y - 9); g.lineTo(S.pt.x + .5, S.pt.y + 10); g.stroke(); }
@@ -958,6 +1243,8 @@ function init() {
   $('bOpen').onclick = () => $('fZip').click(); $('fZip').onchange = e => { openZips([...e.target.files]); e.target.value = ''; };
   $('bDir').onclick = () => $('fDir').click(); $('fDir').onchange = e => { addShots(e.target.files); e.target.value = ''; };
   $('bFiles').onclick = () => $('fFiles').click(); $('fFiles').onchange = e => { addShots(e.target.files); e.target.value = ''; };
+  $('bTest').onclick = () => cur() ? $('fTest').click() : toast('Create or open a script first.');
+  $('fTest').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; S.tab = 'test'; renderTabs(); renderPanel(); addShots(fs); };
   $('bSave').onclick = save; $('scriptSel').onchange = e => selectScript(+e.target.value);
   $('evFilter').oninput = renderList;
   $('bAddEv').onclick = () => { if (!cur()) return toast('Create or open a script first.'); const ev = newEvent(S.evType); touch(); selectEvent(ev.event.id); };
