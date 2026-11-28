@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Script Editor 960x540</title>
+<style>
+:root{--bg:#15171c;--pn:#1d2027;--pn2:#262a33;--bd:#343945;--tx:#e3e6ec;--mu:#8e96a6;--ac:#4c9dff;--ok:#4ad07d;--er:#ff6b6b;--wa:#f0b74a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:3px 7px}
+button{cursor:pointer}button:hover{border-color:var(--ac)}
+button.pri{background:#1f5fb3;border-color:#2f7de0}button.mini{padding:0 5px;line-height:18px}
+button.on{background:#1f5fb3}
+input[type=number]{width:72px}input[type=checkbox]{vertical-align:-2px}
+input[type=color]{padding:0;width:34px;height:24px}
+header{display:flex;gap:8px;align-items:center;padding:6px 10px;background:var(--pn);border-bottom:1px solid var(--bd);flex-wrap:wrap}
+header b{font-size:14px;margin-right:6px}
+header .sp{flex:1}
+main{flex:1;display:flex;min-height:0}
+#left{width:clamp(210px,21vw,300px);flex:none;display:flex;flex-direction:column;border-right:1px solid var(--bd);background:var(--pn)}
+#mid{flex:1;display:flex;flex-direction:column;min-width:0}
+#right{width:clamp(340px,36vw,470px);flex:none;display:flex;flex-direction:column;border-left:1px solid var(--bd);background:var(--pn)}
+.tabs{display:flex;border-bottom:1px solid var(--bd)}
+.tabs button{flex:1;white-space:nowrap;font-size:12px;border:0;border-radius:0;background:none;padding:6px 4px;color:var(--mu);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--tx);border-bottom-color:var(--ac);background:none}
+.tabs .bad{color:var(--er)}
+#evlist{flex:1;overflow:auto;margin:0;padding:0;list-style:none}
+#evlist li{display:flex;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid #23262e;cursor:pointer}
+#evlist li:hover{background:var(--pn2)}#evlist li.on{background:#1b3a63}
+#evlist li.off .nm{color:var(--mu);font-style:italic}
+#evlist li.over{border-top:2px solid var(--ac)}
+#evlist .ix{color:var(--mu);width:26px;text-align:right;font-size:11px}
+#evlist .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#evlist .pb{color:var(--er);font-weight:bold}
+.lt{display:flex;gap:6px;padding:6px}.lt input{flex:1;min-width:0}
+#stage{flex:1;overflow:auto;background:#0c0d10;padding:8px}
+#cv{display:block;background:#000;cursor:crosshair;box-shadow:0 0 0 1px var(--bd)}
+#cv.px{image-rendering:pixelated}
+#cbar,#qbar{display:flex;gap:8px;align-items:center;padding:0 10px;background:var(--pn);border-top:1px solid var(--bd);height:36px;flex:none;white-space:nowrap;overflow:hidden}
+#cbar>*,#qbar>*{flex:none}
+#qbar{border-top:0;border-bottom:1px solid var(--bd)}
+#pickmsg{color:var(--wa);font-weight:600}
+#shots{display:flex;gap:6px;overflow-x:auto;padding:6px;background:var(--pn);border-top:1px solid var(--bd);min-height:96px}
+#shots figure{margin:0;flex:none;width:128px;cursor:pointer;border:2px solid transparent;border-radius:4px}
+#shots figure.on{border-color:var(--ac)}
+#shots img{width:124px;height:70px;object-fit:contain;background:#000;display:block}
+#shots figcaption{font-size:10px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+#panel{flex:1;overflow:auto;padding:8px 10px}
+h3{margin:14px 0 6px;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}
+.row>label:first-child{width:92px;color:var(--mu);flex:none}
+details.card{border:1px solid var(--bd);border-radius:5px;margin:5px 0;background:#191c22}
+details.card>summary{display:flex;gap:6px;align-items:center;padding:4px 6px;cursor:pointer;list-style:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary .t{font-weight:600;white-space:nowrap}
+details.card>summary .s{flex:1;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.card>.b{padding:4px 8px 8px;border-top:1px solid var(--bd)}
+.sub{border-left:2px solid var(--bd);padding-left:8px;margin:6px 0}
+.mu{color:var(--mu)}.er{color:var(--er)}.wa{color:var(--wa)}
+.tag{font-size:10px;padding:0 5px;border-radius:8px;background:var(--pn2);color:var(--mu);border:1px solid var(--bd)}
+img.th{height:22px;max-width:70px;object-fit:contain;image-rendering:pixelated;background:#000;border:1px solid var(--bd);flex:none}
+#evlist img.th{height:18px;max-width:44px}
+.sw{width:16px;height:16px;border:1px solid var(--bd);flex:none;display:inline-block}
+canvas.tpl{image-rendering:pixelated;border:1px solid var(--bd);background:#000;max-width:100%}
+.prob{padding:4px 6px;border-bottom:1px solid #23262e;cursor:pointer}.prob:hover{background:var(--pn2)}
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#000d;border:1px solid var(--bd);padding:8px 14px;border-radius:6px;display:none;max-width:70%;z-index:9}
+a{color:var(--ac)}
+</style>
+</head>
+<body>
+<header>
+  <b>Script Editor <span class="mu">960×540</span></b>
+  <select id="scriptSel" title="Scripts in this workspace"></select>
+  <button id="bNew">New script</button>
+  <button id="bOpen">Open zip…</button>
+  <button id="bSave" class="pri" title="Ctrl+S">Save zip</button>
+  <span class="sp"></span>
+  <button id="bDir">Screenshots folder…</button>
+  <button id="bFiles">Screenshot files…</button>
+  <input id="fZip" type="file" accept=".zip" multiple hidden>
+  <input id="fDir" type="file" webkitdirectory multiple hidden>
+  <input id="fFiles" type="file" accept="image/*" multiple hidden>
+</header>
+<main>
+  <aside id="left">
+    <div class="tabs" id="evTabs"></div>
+    <div class="lt"><input id="evFilter" placeholder="Filter events…"><button id="bAddEv">+ Event</button></div>
+    <ul id="evlist"></ul>
+  </aside>
+  <section id="mid">
+    <div id="qbar"></div>
+    <div id="stage"><canvas id="cv" width="960" height="540"></canvas></div>
+    <div id="cbar"></div>
+    <div id="shots"></div>
+  </section>
+  <aside id="right">
+    <div class="tabs" id="rTabs"></div>
+    <div id="panel"></div>
+  </aside>
+</main>
+<div id="toast"></div>
+<datalist id="dlCounters"></datalist>
+<datalist id="dlScripts"></datalist>
+<script>
+'use strict';
+/* Offline editor for Smart AutoClicker (this fork) smart-scenario backups. No dependencies.
+   The format written is the current entity layout (gesture fingers, counters table, menu, includes),
+   tagged with OUT_VERSION so that the app reads it with its tolerant importer (CompatDeserializer). */
+const W = 960, H = 540, OUT_VERSION = 25;
+const $ = id => document.getElementById(id);
+
+const SCREEN_CONDS = [['ON_IMAGE_DETECTED','Image'],['ON_COLOR_DETECTED','Colour'],['ON_TEXT_DETECTED','Text'],['ON_NUMBER_DETECTED','Number']];
+const TRIGGER_CONDS = [['ON_COUNTER_REACHED','Counter'],['ON_TIMER_REACHED','Timer'],['ON_BROADCAST_RECEIVED','Broadcast']];
+const ACTIONS = [['CLICK','Click'],['GESTURE','Gesture / swipe'],['PAUSE','Pause'],['TOGGLE_EVENT','Toggle events'],['CHANGE_COUNTER','Change counter'],
+  ['SYSTEM','System key'],['TEXT','Write text'],['INTENT','Intent'],['NOTIFICATION','Notification'],['SCREENSHOT','Screenshot']];
+const CMP = [['EQUALS','='],['LOWER','<'],['LOWER_OR_EQUALS','≤'],['GREATER','>'],['GREATER_OR_EQUALS','≥']];
+const ALPHABETS = ['LATIN','ARABIC','CHINESE_SIMPLIFIED','CHINESE_TRADITIONAL','CYRILLIC','DEVANAGARI','JAPANESE','KANNADA','KOREAN','TAMIL','TELUGU'];
+const DA = ['detectionAreaLeft','detectionAreaTop','detectionAreaRight','detectionAreaBottom'];
+const SCENARIO_KEYS = ['id','name','detectionQuality','computeRate','randomize','keepScreenOn'];
+const EVENT_KEYS = ['id','scenarioId','name','conditionOperator','priority','enabledOnStart','type','keepDetecting','detectionCooldownMs'];
+const COND_KEYS = ['id','eventId','name','type','priority','shouldBeDetected','path','areaLeft','areaTop','areaRight','areaBottom','threshold','detectionType',
+  ...DA,'broadcastAction','counterName','counterComparisonOperation','counterOperationValueType','counterValue','counterOperationCounterName',
+  'timerValueMs','restartWhenReached','colorRgba','numberCounterComparisonOperation','numberCounterOperationValueType','numberCounterValue',
+  'numberCounterOperationCounterName','numberFormatType','textToDetect','textAlphabet'];
+const ACTION_KEYS = ['id','eventId','priority','name','type','pauseDuration','isAdvanced','isBroadcast','intentAction','componentName','flags','toggleAll','toggleAllType',
+  'counterName','counterOperation','counterOperationValueType','counterOperationValue','counterOperationCounterName','counterOperationConditionId',
+  'counterOperationConditionPositionType','notificationMessageText','notificationImportance','systemActionType','textValue','textValidateInput','screenshotPath'];
+const MOTION_KEYS = ['id','fingerId','index','motionType','durationMs','xCoordinateType','yCoordinateType','conditionId','xLiteral','xCounter','yLiteral','yCounter',
+  'xOffsetCoordinateType','yOffsetCoordinateType','xOffsetLiteral','xOffsetCounter','yOffsetLiteral','yOffsetCounter','releaseHoldType','holdDurationMs'];
+
+const S = { scripts: [], cur: -1, evType: 'IMAGE_EVENT', evId: null, tab: 'event', shots: [], shot: -1, bmp: null, shotCanvas: null,
+  pick: null, sel: null, pt: null, drag: null, zoom: 'fit', show: { areas: true, actions: true, tpl: false }, open: new Set(), dirty: false, hover: null };
+const cur = () => S.scripts[S.cur];
+const sc = () => cur().data.scenario;
+const evs = type => sc().events.filter(e => e.event.type === type);
+const curEvent = () => cur() ? sc().events.find(e => e.event.id === S.evId) : null;
+const nid = () => ++cur().maxId;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== null && o[k] !== undefined) r[k] = o[k]; return r; };
+
+/* ---------- DOM helpers ---------- */
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (k === 'style' || k === 'list' || k === 'for') e.setAttribute(k, v);
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(9)) { if (c === null || c === undefined || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+const btn = (label, fn, cls, title) => h('button', { class: cls || '', title, onclick: e => { e.preventDefault(); e.stopPropagation(); fn(e); } }, label);
+const row = (label, ...kids) => h('div', { class: 'row' }, h('label', {}, label), ...kids);
+function toast(msg, ms = 3500) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms); }
+function fNum(o, k, { min, max, w, after, float, ph } = {}) {
+  return h('input', { type: 'number', value: o[k] ?? '', min, max, step: float ? 'any' : 1, placeholder: ph, style: w ? `width:${w}px` : null,
+    oninput: e => { const s = e.target.value; o[k] = s === '' ? null : (float ? parseFloat(s) : Math.round(+s)); touch(); after && after(); } });
+}
+function fTxt(o, k, { w, after, ph, list, title } = {}) {
+  return h('input', { type: 'text', value: o[k] ?? '', placeholder: ph, list, title, style: `width:${w || 200}px`,
+    oninput: e => { o[k] = e.target.value; touch(); after && after(); } });
+}
+function fChk(o, k, label, { after, def = false } = {}) {
+  return h('label', {}, h('input', { type: 'checkbox', checked: o[k] ?? def, onchange: e => { o[k] = e.target.checked; touch(); after && after(); } }), ' ' + label);
+}
+function fSel(o, k, opts, { after, num, def } = {}) {
+  const v = o[k] ?? def ?? '';
+  const s = h('select', { onchange: e => { const x = e.target.value; o[k] = x === '' ? null : (num ? +x : x); touch(); after && after(); } },
+    opts.map(([val, lab]) => h('option', { value: val ?? '', selected: String(val ?? '') === String(v) }, lab ?? val)));
+  return s;
+}
+const fCounter = (o, k, opt = {}) => fTxt(o, k, { w: 150, ph: 'counter name', list: 'dlCounters', ...opt });
+
+/* ---------- zip ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function pipe(u8, stream) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer()); }
+async function readZip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let p = u8.length - 22; while (p >= 0 && dv.getUint32(p, true) !== 0x06054b50) p--;
+  if (p < 0) throw new Error('Not a zip file');
+  const n = dv.getUint16(p + 10, true); let o = dv.getUint32(p + 16, true); const out = [], td = new TextDecoder();
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(o, true) !== 0x02014b50) throw new Error('Bad zip directory');
+    const method = dv.getUint16(o + 10, true), cs = dv.getUint32(o + 20, true), nl = dv.getUint16(o + 28, true), el = dv.getUint16(o + 30, true),
+      cl = dv.getUint16(o + 32, true), lo = dv.getUint32(o + 42, true), name = td.decode(u8.subarray(o + 46, o + 46 + nl));
+    const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.subarray(ds, ds + cs);
+    if (!name.endsWith('/')) {
+      if (method !== 0 && method !== 8) throw new Error('Unsupported zip compression in ' + name);
+      out.push({ name, data: method === 8 ? await pipe(raw, new DecompressionStream('deflate-raw')) : raw.slice() });
+    }
+    o += 46 + nl + el + cl;
+  }
+  return out;
+}
+async function writeZip(files) {
+  const te = new TextEncoder(), parts = [], cd = []; let off = 0;
+  for (const f of files) {
+    const nm = te.encode(f.name); let data = f.data, method = 0;
+    if (f.deflate && typeof CompressionStream !== 'undefined') { data = await pipe(f.data, new CompressionStream('deflate-raw')); method = 8; }
+    const crc = crc32(f.data), lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, method, true);
+    lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, f.data.length, true); lh.setUint16(26, nm.length, true);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, method, true);
+    ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, f.data.length, true);
+    ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    parts.push(lh.buffer, nm, data); cd.push(ch.buffer, nm); off += 30 + nm.length + data.length;
+  }
+  const cdSize = cd.reduce((a, b) => a + (b.byteLength), 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cd, e.buffer], { type: 'application/zip' });
+}
+
+/* ---------- images ---------- */
+/** Java ByteBuffer.hashCode() of the RGBA bytes: the name the app itself gives a condition image. */
+function javaHash(rgba) { let x = 1; for (let i = rgba.length - 1; i >= 0; i--) x = (Math.imul(31, x) + ((rgba[i] << 24) >> 24)) | 0; return x; }
+function mkCanvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
+async function decodeImage(bytes) {
+  const bmp = await createImageBitmap(new Blob([bytes]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const c = mkCanvas(bmp.width, bmp.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0);
+  return { w: bmp.width, h: bmp.height, rgba: x.getImageData(0, 0, bmp.width, bmp.height).data, canvas: c };
+}
+async function storeImage(script, rgba, w, hh) {
+  const name = `Condition_${javaHash(rgba)}.png`;
+  if (!script.images.has(name)) {
+    const c = mkCanvas(w, hh); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba), w, hh), 0, 0);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    script.images.set(name, { w, h: hh, rgba, canvas: c, bytes: new Uint8Array(await blob.arrayBuffer()) });
+  }
+  return name;
+}
+async function cropShot(r) {
+  const s = S.shotCanvas;
+  if (!s) { toast('Select a screenshot first.'); return null; }
+  if (s.width !== W || s.height !== H) { toast(`This screenshot is ${s.width}×${s.height}, not ${W}×${H}. Images can only be cropped from ${W}×${H} screenshots.`, 6000); return null; }
+  const w = r.r - r.l, hh = r.b - r.t; if (w < 1 || hh < 1) return null;
+  return storeImage(cur(), s.getContext('2d').getImageData(r.l, r.t, w, hh).data, w, hh);
+}
+const thumbUrl = im => im.url || (im.url = im.canvas.toDataURL());
+function condThumb(c) {
+  if (c.type === 'ON_IMAGE_DETECTED') { const im = cur().images.get(c.path); return im ? h('img', { class: 'th', src: thumbUrl(im), title: `${im.w}×${im.h}` }) : h('span', { class: 'er' }, 'no image'); }
+  if (c.type === 'ON_COLOR_DETECTED') return h('span', { class: 'sw', style: `background:${hex(c.colorRgba)}` });
+  return null;
+}
+function isFlat(im) {
+  if (im.flat === undefined) { const d = im.rgba; let mn = 255, mx = 0; for (let i = 0; i < d.length; i += 4) { const g = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000; if (g < mn) mn = g; if (g > mx) mx = g; } im.flat = mx - mn < 2; }
+  return im.flat;
+}
+
+/* ---------- model: defaults ---------- */
+function newMotion(type, extra) { return { id: nid(), motionType: type, ...extra }; }
+function newFinger(motions) { return { finger: { id: nid(), startTimeMs: 0 }, motions }; }
+const litPos = (x, y) => ({ xCoordinateType: 'LITERAL', yCoordinateType: 'LITERAL', xLiteral: x, yLiteral: y });
+function newAction(ev, type, o = {}) {
+  const a = { action: { id: nid(), eventId: ev.event.id, name: '', type }, gestureFingers: [], intentExtras: [], eventsToggle: [] }, x = a.action;
+  if (type === 'CLICK') a.gestureFingers = [newFinger([newMotion('PRESS', o.pos || litPos(null, null)), newMotion('WAIT', { durationMs: 150 }), newMotion('RELEASE')])];
+  if (type === 'GESTURE') a.gestureFingers = [newFinger([newMotion('PRESS', litPos(null, null)), newMotion('MOVE', { ...litPos(null, null), durationMs: 250 }), newMotion('RELEASE')])];
+  if (type === 'PAUSE') x.pauseDuration = 500;
+  if (type === 'TOGGLE_EVENT') x.toggleAll = false;
+  if (type === 'CHANGE_COUNTER') Object.assign(x, { counterName: '', counterOperation: 'ADD', counterOperationValueType: 'NUMBER', counterOperationValue: 1 });
+  if (type === 'SYSTEM') x.systemActionType = 'BACK';
+  if (type === 'TEXT') Object.assign(x, { textValue: '', textValidateInput: false });
+  if (type === 'INTENT') Object.assign(x, { isAdvanced: true, isBroadcast: false, intentAction: '', flags: 0 });
+  if (type === 'NOTIFICATION') Object.assign(x, { notificationImportance: 3, notificationMessageText: '' });
+  return a;
+}
+function newCond(ev, type, o = {}) {
+  const c = { id: nid(), eventId: ev.event.id, name: '', type, priority: 0 };
+  const area = r => r ? { detectionAreaLeft: r.l, detectionAreaTop: r.t, detectionAreaRight: r.r, detectionAreaBottom: r.b } : {};
+  if (type === 'ON_IMAGE_DETECTED') Object.assign(c, { shouldBeDetected: true, threshold: 4, detectionType: 1 });
+  if (type === 'ON_COLOR_DETECTED') Object.assign(c, { shouldBeDetected: true, threshold: 4, colorRgba: -1 }, area(o.rect));
+  if (type === 'ON_TEXT_DETECTED') Object.assign(c, { shouldBeDetected: true, threshold: 4, textToDetect: '', textAlphabet: 'LATIN' }, area(o.rect));
+  if (type === 'ON_NUMBER_DETECTED') Object.assign(c, { threshold: 4, numberCounterComparisonOperation: 'GREATER_OR_EQUALS', numberCounterOperationValueType: 'NUMBER', numberCounterValue: 0, numberFormatType: 'AUTO' }, area(o.rect));
+  if (type === 'ON_COUNTER_REACHED') Object.assign(c, { counterName: '', counterComparisonOperation: 'GREATER_OR_EQUALS', counterOperationValueType: 'NUMBER', counterValue: 1 });
+  if (type === 'ON_TIMER_REACHED') Object.assign(c, { timerValueMs: 1000, restartWhenReached: false });
+  if (type === 'ON_BROADCAST_RECEIVED') c.broadcastAction = '';
+  return c;
+}
+function newEvent(type, name) {
+  const e = { event: { id: nid(), scenarioId: sc().scenario.id, name: name || (type === 'IMAGE_EVENT' ? 'New event' : 'New trigger'), conditionOperator: 1, priority: 0, enabledOnStart: true, type }, actions: [], conditions: [] };
+  if (type === 'IMAGE_EVENT') { e.event.keepDetecting = false; e.event.detectionCooldownMs = 0; }
+  sc().events.push(e); return e;
+}
+function newScript(name) {
+  const id = Math.max(0, ...S.scripts.map(s => s.data.scenario.scenario.id)) + 1;
+  return { maxId: 0, images: new Map(), srcVersion: null, srcSize: null,
+    data: { version: OUT_VERSION, screenWidth: W, screenHeight: H, scenario: { scenario: { id, name: name || 'New script 960x540', detectionQuality: 1200, computeRate: 0, randomize: false, keepScreenOn: false }, events: [], counters: [] }, menu: [], includes: [] } };
+}
+
+/* ---------- model: load (older formats are brought to the current layout) ---------- */
+function normalize(script) {
+  const b = script.data, v = b.version | 0, s = b.scenario;
+  if (v < 13) throw new Error(`"${s?.scenario?.name}" is a format ${v} backup (older than 13). Import it into the app and export it again first.`);
+  script.srcVersion = v; script.srcSize = [b.screenWidth, b.screenHeight];
+  s.events = s.events || []; s.counters = s.counters || []; b.menu = b.menu || []; b.includes = b.includes || [];
+  let m = 0; const see = x => { if (typeof x === 'number' && x > m) m = x; };
+  for (const ev of s.events) { see(ev.event.id); ev.conditions = ev.conditions || []; ev.actions = ev.actions || []; ev.conditions.forEach(c => see(c.id));
+    for (const a of ev.actions) { see(a.action.id); (a.intentExtras || []).forEach(x => see(x.id)); (a.eventsToggle || []).forEach(x => see(x.id));
+      (a.gestureFingers || []).forEach(f => { see(f.finger.id); f.motions.forEach(q => see(q.id)); }); } }
+  script.maxId = m; const id = () => ++script.maxId;
+  const names = new Set(s.counters.map(c => c.name)), decl = n => { if (v < 20 && n && !names.has(n)) { names.add(n); s.counters.push({ name: n, scenarioId: s.scenario.id, startingValue: 0 }); } };
+  for (const ev of s.events) {
+    const e = ev.event; if (e.enabledOnStart === undefined || e.enabledOnStart === null) e.enabledOnStart = true;
+    if (e.type === 'IMAGE_EVENT') { e.keepDetecting = e.keepDetecting ?? false; e.detectionCooldownMs = e.detectionCooldownMs ?? 0; }
+    ev.conditions.sort((a, b) => (a.priority | 0) - (b.priority | 0)); ev.actions.sort((a, b) => (a.action.priority | 0) - (b.action.priority | 0));
+    for (const c of ev.conditions) { decl(c.counterName); decl(c.counterOperationCounterName); decl(c.numberCounterOperationCounterName);
+      if (c.type === 'ON_IMAGE_DETECTED' || c.type === 'ON_COLOR_DETECTED' || c.type === 'ON_TEXT_DETECTED') c.shouldBeDetected = c.shouldBeDetected ?? true; }
+    for (const a of ev.actions) {
+      const x = a.action; a.intentExtras = a.intentExtras || []; a.eventsToggle = a.eventsToggle || []; a.gestureFingers = a.gestureFingers || [];
+      const finger = motions => { a.gestureFingers = [{ finger: { id: id(), actionId: x.id, index: 0, startTimeMs: 0 }, motions }]; };
+      if (x.type === 'SWIPE') {
+        x.type = 'GESTURE';
+        finger([{ id: id(), motionType: 'PRESS', ...litPos(x.fromX, x.fromY) }, { id: id(), motionType: 'MOVE', ...litPos(x.toX, x.toY), durationMs: clamp(x.swipeDuration ?? 250, 1, 59999) }, { id: id(), motionType: 'RELEASE' }]);
+      } else if (x.type === 'CLICK' && !a.gestureFingers.length) {
+        const on = x.clickPositionType === 'ON_DETECTED_CONDITION';
+        const press = on ? { xCoordinateType: 'CONDITION', yCoordinateType: 'CONDITION', conditionId: x.clickOnConditionId ?? null } : litPos(x.x ?? null, x.y ?? null);
+        if (on && x.clickOffsetX != null) { press.xOffsetCoordinateType = 'LITERAL'; press.xOffsetLiteral = x.clickOffsetX; }
+        if (on && x.clickOffsetY != null) { press.yOffsetCoordinateType = 'LITERAL'; press.yOffsetLiteral = x.clickOffsetY; }
+        finger([{ id: id(), motionType: 'PRESS', ...press }, { id: id(), motionType: 'WAIT', durationMs: clamp(x.pressDuration ?? 1, 1, 59999) }, { id: id(), motionType: 'RELEASE' }]);
+      }
+      if (x.type === 'NOTIFICATION' && v < 20 && x.notificationMessageType === 'COUNTER_VALUE' && x.notificationMessageCounterName)
+        x.notificationMessageText = `${x.notificationMessageCounterName} = {${x.notificationMessageCounterName}}`;
+      decl(x.counterName); decl(x.counterOperationCounterName);
+      a.gestureFingers.sort((p, q) => p.finger.index - q.finger.index).forEach(f => f.motions.sort((p, q) => p.index - q.index));
+    }
+  }
+  const ord = t => s.events.filter(e => e.event.type === t).sort((a, b) => a.event.priority - b.event.priority);
+  s.events = [...ord('IMAGE_EVENT'), ...ord('TRIGGER_EVENT')];
+  b.menu.sort((a, c) => a.position - c.position); b.includes.sort((a, c) => a.position - c.position);
+}
+
+/* ---------- model: save ---------- */
+function serialize(script) {
+  const b = script.data, s = b.scenario, sid = s.scenario.id, pr = { IMAGE_EVENT: 0, TRIGGER_EVENT: 0 };
+  const events = s.events.map(ev => {
+    const eid = ev.event.id;
+    return {
+      event: pick({ ...ev.event, scenarioId: sid, priority: pr[ev.event.type]++ }, EVENT_KEYS),
+      actions: ev.actions.map((a, i) => ({
+        action: pick({ ...a.action, eventId: eid, priority: i, name: a.action.name ?? '' }, ACTION_KEYS),
+        gestureFingers: a.gestureFingers.map((f, fi) => ({ finger: { id: f.finger.id, actionId: a.action.id, index: fi, startTimeMs: f.finger.startTimeMs || 0 },
+          motions: f.motions.map((m, mi) => pick({ ...m, fingerId: f.finger.id, index: mi }, MOTION_KEYS)) })),
+        intentExtras: a.intentExtras.map(x => ({ id: x.id, actionId: a.action.id, type: x.type, key: x.key ?? '', value: String(x.value ?? '') })),
+        eventsToggle: a.eventsToggle.map(x => ({ id: x.id, actionId: a.action.id, type: x.type, toggleEventId: x.toggleEventId })),
+      })),
+      conditions: ev.conditions.map((c, i) => pick({ ...c, eventId: eid, priority: i, name: c.name ?? '' }, COND_KEYS)),
+    };
+  });
+  return { version: OUT_VERSION, screenWidth: W, screenHeight: H,
+    scenario: { scenario: pick(s.scenario, SCENARIO_KEYS), events, counters: s.counters.filter(c => c.name).map(c => ({ name: c.name, scenarioId: sid, startingValue: c.startingValue ?? 0 })) },
+    menu: b.menu.map((m, i) => pick({ counterName: m.counterName, position: i, label: m.label ?? '', type: m.type, options: m.type === 'CHOICE' ? (m.options || []) : [], min: m.type === 'NUMBER' ? m.min : null, max: m.type === 'NUMBER' ? m.max : null }, ['counterName','position','label','type','options','min','max'])),
+    includes: b.includes.map((m, i) => pick({ ...m, position: i, callCounter: m.callCounter || null, loadWhenCounter: m.loadWhenCounter || null, loadWhenValue: m.loadWhenCounter ? m.loadWhenValue : null }, ['moduleName','position','callCounter','pauseHost','loadWhenCounter','loadWhenValue'])) };
+}
+async function buildZip() {
+  const files = [], te = new TextEncoder();
+  for (const script of S.scripts) {
+    const out = serialize(script), id = out.scenario.scenario.id, used = new Set();
+    files.push({ name: `${id}/${id}.json`, data: te.encode(JSON.stringify(out)), deflate: true });
+    for (const ev of out.scenario.events) for (const c of ev.conditions) if (c.type === 'ON_IMAGE_DETECTED' && c.path && !used.has(c.path)) {
+      used.add(c.path); const im = script.images.get(c.path); if (im) files.push({ name: `${id}/${c.path}`, data: im.bytes });
+    }
+  }
+  return writeZip(files);
+}
+async function openZipBytes(buf, label) {
+  const files = await readZip(buf), byName = new Map(files.map(f => [f.name, f])), opened = [];
+  for (const f of files.filter(f => /^[0-9]+\/[0-9]+\.json$/.test(f.name))) {
+    const script = { data: JSON.parse(new TextDecoder().decode(f.data)), images: new Map(), maxId: 0 }, dir = f.name.split('/')[0] + '/';
+    normalize(script);
+    for (const ev of script.data.scenario.events) for (const c of ev.conditions) if (c.type === 'ON_IMAGE_DETECTED' && c.path && !script.images.has(c.path)) {
+      const img = byName.get(dir + c.path);
+      if (img) { try { script.images.set(c.path, { ...(await decodeImage(img.data)), bytes: img.data }); } catch (e) { console.warn('bad image', c.path, e); } }
+    }
+    const ids = new Set(S.scripts.map(s => s.data.scenario.scenario.id));
+    if (ids.has(script.data.scenario.scenario.id)) script.data.scenario.scenario.id = Math.max(...ids) + 1;
+    S.scripts.push(script); opened.push(script);
+  }
+  if (!opened.length) throw new Error(`${label || 'This zip'} contains no smart scenario (expected <id>/<id>.json).`);
+  return opened;
+}
+
+/* ---------- counters ---------- */
+const refsIn = t => [...String(t || '').matchAll(/\{([^}]+)\}/g)].map(m => m[1]);
+/** Calls fn(holder, key) for every field holding a counter name; text fields are reported with key suffix '*'. */
+function eachCounterRef(script, fn) {
+  for (const ev of script.data.scenario.events) {
+    for (const c of ev.conditions) for (const k of ['counterName','counterOperationCounterName','numberCounterOperationCounterName']) if (c[k]) fn(c, k);
+    for (const a of ev.actions) {
+      for (const k of ['counterName','counterOperationCounterName']) if (a.action[k]) fn(a.action, k);
+      for (const k of ['notificationMessageText','textValue']) if (a.action[k]) fn(a.action, k + '*');
+      for (const f of a.gestureFingers) for (const m of f.motions) for (const k of ['xCounter','yCounter','xOffsetCounter','yOffsetCounter']) if (m[k]) fn(m, k);
+    }
+  }
+  for (const m of script.data.menu) if (m.counterName) fn(m, 'counterName');
+  for (const m of script.data.includes) for (const k of ['callCounter','loadWhenCounter']) if (m[k]) fn(m, k);
+}
+function counterUses(script) {
+  const u = new Map(), add = n => u.set(n, (u.get(n) || 0) + 1);
+  eachCounterRef(script, (o, k) => k.endsWith('*') ? refsIn(o[k.slice(0, -1)]).forEach(add) : add(o[k]));
+  return u;
+}
+function renameCounter(oldN, newN) {
+  eachCounterRef(cur(), (o, k) => { if (k.endsWith('*')) { const kk = k.slice(0, -1); o[kk] = o[kk].split(`{${oldN}}`).join(`{${newN}}`); } else if (o[k] === oldN) o[k] = newN; });
+}
+/** Counters a script may use: its own, plus those of the modules it includes that are loaded in this workspace. */
+function knownCounters(script) {
+  const set = new Set(script.data.scenario.counters.map(c => c.name));
+  for (const inc of script.data.includes) { const m = S.scripts.find(s => s !== script && s.data.scenario.scenario.name === inc.moduleName); if (m) m.data.scenario.counters.forEach(c => set.add(c.name)); }
+  return set;
+}
+
+/* ---------- validation ---------- */
+function validate(script) {
+  const out = [], s = script.data.scenario, known = knownCounters(script), ids = new Set(s.events.map(e => e.event.id));
+  const P = (lvl, msg, ev) => out.push({ lvl, msg, evId: ev?.event.id, evName: ev?.event.name });
+  const inScreen = (l, t, r, b) => l >= 0 && t >= 0 && r <= W && b <= H && r > l && b > t;
+  if (!s.scenario.name) P('E', 'The script has no name.');
+  if (script.srcSize && (script.srcSize[0] !== W || script.srcSize[1] !== H)) P('W', `The file header says ${script.srcSize[0]}×${script.srcSize[1]}. This editor treats every coordinate as ${W}×${H} and saves ${W}×${H}.`);
+  if (!s.events.length && !s.counters.length) P('W', 'The script has no event.');
+  const needArea = (c, ev, what) => { if (DA.some(k => c[k] == null)) P('E', `${what} "${c.name}": no detection area.`, ev); else if (!inScreen(...DA.map(k => c[k]))) P('W', `${what} "${c.name}": detection area is outside ${W}×${H}.`, ev); };
+  const pos = (m, ev, what) => {
+    if (m.xCoordinateType === 'CONDITION') {
+      if (m.conditionId == null) { if (ev.event.conditionOperator === 1) P('E', `${what}: "on detected condition" needs a condition when the event uses AND.`, ev); }
+      else if (!ev.conditions.some(c => c.id === m.conditionId)) P('E', `${what}: points at a condition that is not in this event.`, ev);
+      return;
+    }
+    for (const ax of ['x', 'y']) {
+      if (m[ax + 'CoordinateType'] === 'COUNTER') { if (!m[ax + 'Counter']) P('E', `${what}: ${ax} counter not set.`, ev); }
+      else if (m[ax + 'Literal'] == null) P('E', `${what}: no ${ax} position.`, ev);
+      else if (m[ax + 'Literal'] < 0 || m[ax + 'Literal'] >= (ax === 'x' ? W : H)) P('W', `${what}: ${ax}=${m[ax + 'Literal']} is outside ${W}×${H}.`, ev);
+    }
+  };
+  for (const ev of s.events) {
+    const img = ev.event.type === 'IMAGE_EVENT';
+    if (!ev.conditions.length) P('E', 'Event has no condition (the app rejects the script).', ev);
+    if (!ev.actions.length) P('E', 'Event has no action (the app rejects the script).', ev);
+    for (const c of ev.conditions) {
+      if (img !== SCREEN_CONDS.some(x => x[0] === c.type)) P('E', `Condition "${c.name}" has a type that does not belong in this kind of event.`, ev);
+      if (c.threshold > 20) P('W', `Condition "${c.name}": threshold ${c.threshold} is above 20. The app's importer and its editor cap it at 20.`, ev);
+      if (c.type === 'ON_IMAGE_DETECTED') {
+        const im = script.images.get(c.path);
+        if (!im) { P('E', `Image condition "${c.name}": image ${c.path || ''} is missing.`, ev); continue; }
+        if ([c.areaLeft, c.areaTop, c.areaRight, c.areaBottom].some(x => x == null)) P('E', `Image condition "${c.name}": no area.`, ev);
+        else {
+          if (c.areaRight - c.areaLeft !== im.w || c.areaBottom - c.areaTop !== im.h) P('W', `Image condition "${c.name}": area is ${c.areaRight - c.areaLeft}×${c.areaBottom - c.areaTop} but the image is ${im.w}×${im.h}.`, ev);
+          if (!inScreen(c.areaLeft, c.areaTop, c.areaRight, c.areaBottom)) P('W', `Image condition "${c.name}": area is outside ${W}×${H}.`, ev);
+        }
+        if (isFlat(im)) P('W', `Image condition "${c.name}": the image is one flat colour, which can never match.`, ev);
+        const hasDA = DA.every(k => c[k] != null);
+        if (c.detectionType === 3) { if (!hasDA) P('E', `Image condition "${c.name}": "in area" without a search area.`, ev);
+          else if (c.detectionAreaRight - c.detectionAreaLeft < im.w || c.detectionAreaBottom - c.detectionAreaTop < im.h) P('E', `Image condition "${c.name}": the search area is smaller than the image.`, ev); }
+        if (c.detectionType === 2 && hasDA) P('W', `Image condition "${c.name}": "whole screen" but a search area is set. It probably should be "in area".`, ev);
+      }
+      if (c.type === 'ON_COLOR_DETECTED') needArea(c, ev, 'Colour condition');
+      if (c.type === 'ON_TEXT_DETECTED') { needArea(c, ev, 'Text condition'); if (!c.textToDetect) P('E', `Text condition "${c.name}": no text.`, ev); }
+      if (c.type === 'ON_NUMBER_DETECTED') { needArea(c, ev, 'Number condition'); if (c.numberCounterOperationValueType === 'COUNTER' && !c.numberCounterOperationCounterName) P('E', `Number condition "${c.name}": no counter to compare with.`, ev); }
+      if (c.type === 'ON_COUNTER_REACHED') { if (!c.counterName) P('E', `Counter condition "${c.name}": no counter.`, ev); if (c.counterOperationValueType === 'COUNTER' && !c.counterOperationCounterName) P('E', `Counter condition "${c.name}": no counter to compare with.`, ev); }
+      if (c.type === 'ON_TIMER_REACHED' && !(c.timerValueMs > 0)) P('E', `Timer condition "${c.name}": no duration.`, ev);
+      if (c.type === 'ON_BROADCAST_RECEIVED' && !c.broadcastAction) P('E', `Broadcast condition "${c.name}": no action name.`, ev);
+    }
+    ev.actions.forEach((a, i) => {
+      const x = a.action, what = `Action ${i + 1} (${x.type.toLowerCase()})`;
+      if (x.type === 'CLICK') { const m = a.gestureFingers[0]?.motions || [], p = m.find(q => q.motionType === 'PRESS'), w = m.find(q => q.motionType === 'WAIT');
+        if (!p) P('E', `${what}: no position.`, ev); else pos(p, ev, what);
+        if (w && w.durationMs < 150) P('W', `${what}: press of ${w.durationMs} ms. Some games ignore taps under 150 ms.`, ev); }
+      if (x.type === 'GESTURE') { if (!a.gestureFingers.length) P('E', `${what}: no finger.`, ev);
+        a.gestureFingers.forEach((f, fi) => { const m = f.motions, w2 = `${what} finger ${fi + 1}`;
+          if (m.length < 2 || m[0].motionType !== 'PRESS' || m[m.length - 1].motionType !== 'RELEASE') P('E', `${w2}: must start with a press and end with a release.`, ev);
+          for (const q of m) { if (q.motionType === 'PRESS' || q.motionType === 'MOVE') pos(q, ev, w2);
+            if ((q.motionType === 'MOVE' || q.motionType === 'WAIT') && !(q.durationMs >= 1)) P('E', `${w2}: a ${q.motionType.toLowerCase()} has no duration.`, ev);
+            if (q.motionType === 'RELEASE' && q.releaseHoldType === 'FOR_DURATION' && !(q.holdDurationMs >= 1)) P('E', `${w2}: hold duration not set.`, ev); }
+          if (f.finger.startTimeMs + m.reduce((t, q) => t + (q.durationMs || 0), 0) >= 60000) P('E', `${w2}: longer than 60 s.`, ev); }); }
+      if (x.type === 'PAUSE' && !(x.pauseDuration >= 0)) P('E', `${what}: no duration.`, ev);
+      if (x.type === 'INTENT' && !x.intentAction) P('E', `${what}: no intent action.`, ev);
+      if (x.type === 'TOGGLE_EVENT') { if (x.toggleAll) { if (!x.toggleAllType) P('E', `${what}: "all events" without enable/disable/toggle.`, ev); }
+        else if (!a.eventsToggle.length) P('E', `${what}: no event selected.`, ev);
+        if (a.eventsToggle.some(t => !ids.has(t.toggleEventId))) P('E', `${what}: refers to an event that no longer exists.`, ev); }
+      if (x.type === 'CHANGE_COUNTER') { if (!x.counterName) P('E', `${what}: no counter.`, ev);
+        if (x.counterOperationValueType === 'COUNTER' && !x.counterOperationCounterName) P('E', `${what}: no source counter.`, ev);
+        if (x.counterOperationValueType === 'CONDITION' && (!ev.conditions.some(c => c.id === x.counterOperationConditionId) || !x.counterOperationConditionPositionType)) P('E', `${what}: condition value not fully set.`, ev); }
+      if (x.type === 'SYSTEM' && !x.systemActionType) P('E', `${what}: no key.`, ev);
+      if (x.type === 'NOTIFICATION' && x.notificationImportance == null) P('E', `${what}: no importance.`, ev);
+    });
+  }
+  for (const [n] of counterUses(script)) if (!known.has(n)) P('W', `Counter "${n}" is used but not declared in this script (fine only if an included module declares it).`);
+  const dup = new Set(); for (const c of s.counters) { if (dup.has(c.name)) P('E', `Counter "${c.name}" is declared twice.`); dup.add(c.name); }
+  for (const m of script.data.menu) { if (!m.counterName) P('E', 'A launch menu item has no counter.');
+    if (m.type === 'CHOICE' && !(m.options || []).length) P('E', `Menu item "${m.label || m.counterName}": a choice needs at least one option.`);
+    if (m.type === 'NUMBER' && m.min != null && m.max != null && m.min > m.max) P('E', `Menu item "${m.label || m.counterName}": minimum is above maximum.`); }
+  for (const m of script.data.includes) { if (!m.moduleName) P('E', 'A module has no script name.'); if (m.moduleName === s.scenario.name) P('E', 'A script cannot include itself.'); }
+  return out;
+}
+
+/* ---------- change tracking / rendering ---------- */
+let refreshT = 0;
+function touch() { S.dirty = true; draw(); clearTimeout(refreshT); refreshT = setTimeout(softRefresh, 200); }
+function softRefresh() { renderList(); renderTabs(); renderDatalists(); renderBar(); }
+function changed() { touch(); renderPanel(); }
+function renderAll() { renderBar(); renderEvTabs(); renderList(); renderTabs(); renderPanel(); renderDatalists(); renderQuick(); renderCanvasBar(); draw(); }
+function selectEvent(id) { S.evId = id; if (id != null) S.tab = 'event'; { const e = curEvent(); if (e) { S.evType = e.event.type; e.conditions.forEach(c => S.open.add('c' + c.id)); } } renderList(); renderTabs(); renderPanel(); renderQuick(); draw(); }
+function selectScript(i) { S.cur = i; const e = cur() && (evs(S.evType)[0] || sc().events[0]); if (e) S.evType = e.event.type; S.evId = e ? e.event.id : null; renderAll(); }
+
+function renderBar() {
+  const s = $('scriptSel'); s.replaceChildren(...S.scripts.map((x, i) => h('option', { value: i, selected: i === S.cur }, x.data.scenario.scenario.name || '(no name)')));
+  document.title = (S.dirty ? '● ' : '') + (cur() ? sc().scenario.name + ' – ' : '') + 'Script Editor 960x540';
+}
+function renderDatalists() {
+  if (!cur()) return;
+  $('dlCounters').replaceChildren(...[...knownCounters(cur())].map(n => h('option', { value: n })));
+  $('dlScripts').replaceChildren(...S.scripts.filter(s => s !== cur()).map(s => h('option', { value: s.data.scenario.scenario.name })));
+}
+function renderEvTabs() {
+  if (!cur()) return $('evTabs').replaceChildren();
+  $('evTabs').replaceChildren(...[['IMAGE_EVENT', 'Screen events'], ['TRIGGER_EVENT', 'Trigger events']].map(([t, l]) =>
+    h('button', { class: S.evType === t ? 'on' : '', onclick: () => { S.evType = t; renderEvTabs(); renderList(); } }, `${l} (${evs(t).length})`)));
+}
+let problems = [];
+function renderList() {
+  const ul = $('evlist'); if (!cur()) return ul.replaceChildren();
+  problems = validate(cur()); renderEvTabs();
+  const bad = new Set(problems.filter(p => p.lvl === 'E').map(p => p.evId)), f = $('evFilter').value.toLowerCase(), list = evs(S.evType);
+  ul.replaceChildren(...list.map((ev, i) => {
+    const e = ev.event; if (f && !e.name.toLowerCase().includes(f)) return null;
+    return h('li', { class: (e.id === S.evId ? 'on ' : '') + (e.enabledOnStart === false ? 'off' : ''), draggable: true, title: e.enabledOnStart === false ? 'Disabled on start' : 'Enabled on start',
+      onclick: () => selectEvent(e.id),
+      ondragstart: d => d.dataTransfer.setData('text/plain', String(e.id)),
+      ondragover: d => { d.preventDefault(); d.currentTarget.classList.add('over'); },
+      ondragleave: d => d.currentTarget.classList.remove('over'),
+      ondrop: d => { d.preventDefault(); moveEvent(+d.dataTransfer.getData('text/plain'), e.id); } },
+      h('span', { class: 'ix' }, i), ev.conditions.slice(0, 2).map(condThumb), h('span', { class: 'nm' }, e.name || '(no name)'), bad.has(e.id) && h('span', { class: 'pb', title: 'Has problems' }, '!'),
+      h('span', { class: 'tag' }, `${ev.conditions.length}c ${ev.actions.length}a`));
+  }));
+}
+function moveEvent(id, beforeId) {
+  if (id === beforeId) return; const all = sc().events, from = all.findIndex(e => e.event.id === id); if (from < 0) return;
+  const [it] = all.splice(from, 1); all.splice(all.findIndex(e => e.event.id === beforeId), 0, it); touch(); renderList();
+}
+function renderTabs() {
+  if (!cur()) return $('rTabs').replaceChildren();
+  const nE = problems.filter(p => p.lvl === 'E').length, nW = problems.length - nE;
+  const tabs = [['event', 'Event'], ['counters', `Counters (${sc().counters.length})`], ['menu', `Menu (${cur().data.menu.length})`], ['modules', `Modules (${cur().data.includes.length})`], ['script', 'Script'], ['problems', `Problems (${nE}${nW ? '+' + nW : ''})`]];
+  $('rTabs').replaceChildren(...tabs.map(([t, l]) => h('button', { class: (S.tab === t ? 'on ' : '') + (t === 'problems' && nE ? 'bad' : ''), onclick: () => { S.tab = t; renderTabs(); renderPanel(); } }, l)));
+}
+function renderPanel() {
+  const p = $('panel'), y = p.scrollTop;
+  if (!cur()) return p.replaceChildren(h('p', { class: 'mu' }, 'Create a new script or open an exported zip to begin.'));
+  const ev = curEvent();
+  const body = S.tab === 'event' ? (ev ? eventEditor(ev) : h('p', { class: 'mu' }, 'Select an event on the left, or add one.'))
+    : S.tab === 'counters' ? countersEditor() : S.tab === 'menu' ? menuEditor() : S.tab === 'modules' ? modulesEditor() : S.tab === 'script' ? scriptEditor() : problemsView();
+  p.replaceChildren(...[body].flat(9).filter(Boolean)); p.scrollTop = y;
+}
+function card(key, title, summary, body, tools, thumb) {
+  return h('details', { class: 'card', open: S.open.has(key), ontoggle: e => e.target.open ? S.open.add(key) : S.open.delete(key) },
+    h('summary', {}, h('span', { class: 't' }, title), thumb, h('span', { class: 's' }, summary), tools), h('div', { class: 'b' }, body));
+}
+function listTools(arr, i, { dup, del } = {}) {
+  const mv = d => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; changed(); };
+  return [btn('↑', () => mv(-1), 'mini', 'Move up'), btn('↓', () => mv(1), 'mini', 'Move down'), dup && btn('⧉', dup, 'mini', 'Duplicate'),
+    btn('✕', () => { del ? del() : arr.splice(i, 1); changed(); }, 'mini', 'Delete')];
+}
+
+/* ---------- event editor ---------- */
+function eventEditor(ev) {
+  const e = ev.event, img = e.type === 'IMAGE_EVENT', types = img ? SCREEN_CONDS : TRIGGER_CONDS;
+  const togglers = sc().events.filter(o => o.actions.some(a => (a.action.toggleAll && o !== ev) || a.eventsToggle.some(t => t.toggleEventId === e.id)));
+  return [
+    row('Name', fTxt(e, 'name', { w: 250 }), btn('⧉ Duplicate', () => duplicateEvent(ev)), btn('✕ Delete', () => deleteEvent(ev))),
+    row('Conditions', fSel(e, 'conditionOperator', [[1, 'ALL must match (AND)'], [2, 'ANY one matches (OR)']], { num: true }), fChk(e, 'enabledOnStart', 'Enabled on start', { def: true })),
+    img && row('Detection', fChk(e, 'keepDetecting', 'Keep detecting'), h('span', { class: 'mu' }, 'cooldown ms'), fNum(e, 'detectionCooldownMs', { min: 0, w: 80 })),
+    togglers.length ? row('Toggled by', togglers.map(o => h('a', { href: '#', onclick: x => { x.preventDefault(); S.evType = o.event.type; selectEvent(o.event.id); } }, o.event.name || '(no name)', ' '))) : null,
+    h('h3', {}, 'Conditions', types.map(([t, l]) => btn('+ ' + l, () => addCond(ev, t)))),
+    ev.conditions.map((c, i) => condCard(ev, c, i)),
+    h('h3', {}, 'Actions', h('select', { onchange: x => { if (x.target.value) { const a = newAction(ev, x.target.value); ev.actions.push(a); S.open.add('a' + a.action.id); changed(); } } },
+      h('option', { value: '' }, '+ Add action…'), ACTIONS.map(([t, l]) => h('option', { value: t }, l)))),
+    ev.actions.map((a, i) => actionCard(ev, a, i)),
+  ];
+}
+function duplicateEvent(ev) {
+  const cp = JSON.parse(JSON.stringify(ev)), cm = new Map(), oldId = ev.event.id;
+  cp.event.id = nid(); cp.event.name += ' copy';
+  for (const c of cp.conditions) { const n = nid(); cm.set(c.id, n); c.id = n; c.eventId = cp.event.id; }
+  for (const a of cp.actions) { a.action.id = nid(); a.action.eventId = cp.event.id;
+    if (a.action.counterOperationConditionId != null) a.action.counterOperationConditionId = cm.get(a.action.counterOperationConditionId) ?? null;
+    for (const f of a.gestureFingers) { f.finger.id = nid(); for (const m of f.motions) { m.id = nid(); if (m.conditionId != null) m.conditionId = cm.get(m.conditionId) ?? null; } }
+    for (const x of a.intentExtras) x.id = nid();
+    for (const x of a.eventsToggle) { x.id = nid(); if (x.toggleEventId === oldId) x.toggleEventId = cp.event.id; } }
+  const all = sc().events; all.splice(all.indexOf(ev) + 1, 0, cp); touch(); selectEvent(cp.event.id);
+}
+function deleteEvent(ev) {
+  if (!confirm(`Delete event "${ev.event.name}"? Toggles that point at it are removed too.`)) return;
+  const all = sc().events, id = ev.event.id; all.splice(all.indexOf(ev), 1);
+  for (const o of all) for (const a of o.actions) a.eventsToggle = a.eventsToggle.filter(t => t.toggleEventId !== id);
+  S.evId = null; touch(); renderAll();
+}
+function deleteCond(ev, i) {
+  const id = ev.conditions[i].id; ev.conditions.splice(i, 1);
+  for (const a of ev.actions) { if (a.action.counterOperationConditionId === id) a.action.counterOperationConditionId = null;
+    for (const f of a.gestureFingers) for (const m of f.motions) if (m.conditionId === id) m.conditionId = null; }
+}
+async function addCond(ev, type, rect) {
+  if (type === 'ON_IMAGE_DETECTED') {
+    const go = async r => { const path = await cropShot(r); if (!path) return;
+      const c = newCond(ev, type); Object.assign(c, { path, areaLeft: r.l, areaTop: r.t, areaRight: r.r, areaBottom: r.b, name: 'Condition' });
+      ev.conditions.push(c); S.open.add('c' + c.id); S.sel = null; changed(); renderQuick(); };
+    return rect || S.sel ? go(rect || S.sel) : startPick('rect', go, 'Drag a rectangle around the image to detect');
+  }
+  const c = newCond(ev, type, { rect: rect || S.sel }); ev.conditions.push(c); S.open.add('c' + c.id); changed();
+}
+const condLabel = t => [...SCREEN_CONDS, ...TRIGGER_CONDS].find(x => x[0] === t)?.[1] || t;
+function condSummary(c) {
+  const neg = c.shouldBeDetected === false ? 'NOT ' : '', cmp = k => CMP.find(x => x[0] === k)?.[1] || '?';
+  switch (c.type) {
+    case 'ON_IMAGE_DETECTED': return `${neg}${c.name || ''} · ${['', 'exact', 'whole screen', 'in area'][c.detectionType] || '?'} · thr ${c.threshold}`;
+    case 'ON_COLOR_DETECTED': return `${neg}${c.name || ''} · ${hex(c.colorRgba)} · thr ${c.threshold}`;
+    case 'ON_TEXT_DETECTED': return `${neg}"${c.textToDetect || ''}"`;
+    case 'ON_NUMBER_DETECTED': return `number ${cmp(c.numberCounterComparisonOperation)} ${c.numberCounterOperationValueType === 'COUNTER' ? c.numberCounterOperationCounterName : c.numberCounterValue}`;
+    case 'ON_COUNTER_REACHED': return `${c.counterName || '?'} ${cmp(c.counterComparisonOperation)} ${c.counterOperationValueType === 'COUNTER' ? c.counterOperationCounterName : c.counterValue}`;
+    case 'ON_TIMER_REACHED': return `${c.timerValueMs} ms${c.restartWhenReached ? ' · restarts' : ''}`;
+    case 'ON_BROADCAST_RECEIVED': return c.broadcastAction || '';
+  }
+  return '';
+}
+const hex = v => '#' + ((v ?? 0) & 0xFFFFFF).toString(16).padStart(6, '0');
+function rectEd(o, keys, label) {
+  return row(label, ...keys.map((k, i) => [h('span', { class: 'mu' }, 'LTRB'[i]), fNum(o, k, { w: 58 })]),
+    btn('Draw', () => startPick('rect', r => { [o[keys[0]], o[keys[1]], o[keys[2]], o[keys[3]]] = [r.l, r.t, r.r, r.b]; S.sel = null; changed(); }, 'Drag the area on the screenshot')));
+}
+function cmpEd(c, pfx, label) {
+  const K = pfx ? { op: 'numberCounterComparisonOperation', vt: 'numberCounterOperationValueType', v: 'numberCounterValue', cn: 'numberCounterOperationCounterName' }
+    : { op: 'counterComparisonOperation', vt: 'counterOperationValueType', v: 'counterValue', cn: 'counterOperationCounterName' };
+  return row(label, fSel(c, K.op, CMP), fSel(c, K.vt, [['NUMBER', 'number'], ['COUNTER', 'counter']], { after: renderPanel, def: 'NUMBER' }),
+    c[K.vt] === 'COUNTER' ? fCounter(c, K.cn) : fNum(c, K.v, { float: true, w: 90 }));
+}
+function condCard(ev, c, i) {
+  const body = [row('Name', fTxt(c, 'name'))], thr = () => [h('span', { class: 'mu' }, 'threshold'), fNum(c, 'threshold', { min: 0, max: 20, w: 56 })];
+  const present = () => fChk(c, 'shouldBeDetected', 'must be present', { def: true });
+  if (c.type === 'ON_IMAGE_DETECTED') {
+    const im = cur().images.get(c.path), recap = async r => { const p = await cropShot(r); if (!p) return; Object.assign(c, { path: p, areaLeft: r.l, areaTop: r.t, areaRight: r.r, areaBottom: r.b }); S.sel = null; changed(); };
+    const sync = () => { if (im && c.areaLeft != null && c.areaTop != null) { c.areaRight = c.areaLeft + im.w; c.areaBottom = c.areaTop + im.h; } };
+    if (im) { const k = Math.max(1, Math.min(6, Math.floor(400 / im.w), Math.floor(160 / im.h))), cv = h('canvas', { class: 'tpl', width: im.w, height: im.h, style: `width:${im.w * k}px` }); cv.getContext('2d').drawImage(im.canvas, 0, 0); body.push(cv); }
+    body.push(row('Image', h('span', { class: im ? 'mu' : 'er' }, im ? `${im.w}×${im.h} · ${c.path}` : `missing: ${c.path || 'none'}`)),
+      row('', btn('Re-capture: draw new', () => startPick('rect', recap, 'Drag a rectangle around the image to detect')),
+        c.areaLeft != null && btn('Re-capture: same area', () => recap({ l: c.areaLeft, t: c.areaTop, r: c.areaRight, b: c.areaBottom }), '', 'Crop the same area from the screenshot shown now')),
+      row('Position', h('span', { class: 'mu' }, 'left'), fNum(c, 'areaLeft', { w: 62, after: sync }), h('span', { class: 'mu' }, 'top'), fNum(c, 'areaTop', { w: 62, after: sync })),
+      row('Search', fSel(c, 'detectionType', [[1, 'Exact position'], [2, 'Whole screen'], [3, 'In area']], { num: true, after: () => {
+        if (c.detectionType === 3 && DA.some(k => c[k] == null) && c.areaLeft != null) padArea(c, 20); renderPanel(); } }), thr(), present()));
+    if (c.detectionType === 3) body.push(rectEd(c, DA, 'Search area'), row('', [10, 20, 40].map(n => btn(`image ±${n}px`, () => { padArea(c, n); changed(); }))));
+  }
+  if (c.type === 'ON_COLOR_DETECTED') body.push(
+    row('Colour', h('input', { type: 'color', value: hex(c.colorRgba), oninput: e => { c.colorRgba = (0xFF000000 | parseInt(e.target.value.slice(1), 16)) | 0; touch(); } }),
+      btn('Pick pixel', () => startPick('point', p => { const px = pixelAt(p.x, p.y); if (px) { c.colorRgba = (0xFF000000 | px[0] << 16 | px[1] << 8 | px[2]) | 0; changed(); } }, 'Click the pixel whose colour to detect')), thr(), present()),
+    rectEd(c, DA, 'Area'));
+  if (c.type === 'ON_TEXT_DETECTED') body.push(row('Text', fTxt(c, 'textToDetect', { w: 220 })), row('Alphabet', fSel(c, 'textAlphabet', ALPHABETS.map(a => [a, a]), { def: 'LATIN' }), thr(), present()), rectEd(c, DA, 'Area'));
+  if (c.type === 'ON_NUMBER_DETECTED') body.push(cmpEd(c, true, 'Number is'), row('Format', fSel(c, 'numberFormatType', [['AUTO', 'Auto'], ['DOT_DECIMAL', '1,234.5'], ['COMMA_DECIMAL', '1.234,5']], { def: 'AUTO' }), thr()), rectEd(c, DA, 'Area'));
+  if (c.type === 'ON_COUNTER_REACHED') body.push(row('Counter', fCounter(c, 'counterName')), cmpEd(c, false, 'Is'));
+  if (c.type === 'ON_TIMER_REACHED') body.push(row('After ms', fNum(c, 'timerValueMs', { min: 1, w: 100 }), fChk(c, 'restartWhenReached', 'restart when reached')));
+  if (c.type === 'ON_BROADCAST_RECEIVED') body.push(row('Intent action', fTxt(c, 'broadcastAction', { w: 300, ph: 'com.example.ACTION' })));
+  return card('c' + c.id, `${i + 1}. ${condLabel(c.type)}`, condSummary(c), body, listTools(ev.conditions, i, {
+    del: () => deleteCond(ev, i), dup: () => { const n = { ...c, id: nid() }; ev.conditions.splice(i + 1, 0, n); S.open.add('c' + n.id); changed(); } }), condThumb(c));
+}
+function padArea(c, n) { c.detectionAreaLeft = clamp(c.areaLeft - n, 0, W); c.detectionAreaTop = clamp(c.areaTop - n, 0, H); c.detectionAreaRight = clamp(c.areaRight + n, 0, W); c.detectionAreaBottom = clamp(c.areaBottom + n, 0, H); }
+
+/* ---------- action editor ---------- */
+function axisEd(label, m, p, optional) {
+  const tk = p + 'CoordinateType', t = m[tk] ?? (optional ? '' : 'LITERAL');
+  return row(label, fSel(m, tk, [...(optional ? [['', 'none']] : []), ['LITERAL', 'pixels'], ['COUNTER', 'counter']], { after: renderPanel, def: t }),
+    t === 'LITERAL' ? fNum(m, p + 'Literal', { w: 70 }) : t === 'COUNTER' ? fCounter(m, p + 'Counter') : null);
+}
+function posEd(ev, m, label) {
+  const onCond = m.xCoordinateType === 'CONDITION', screenConds = ev.conditions.filter(c => SCREEN_CONDS.some(x => x[0] === c.type));
+  const mode = h('select', { onchange: e => { if (e.target.value === 'C') { m.xCoordinateType = m.yCoordinateType = 'CONDITION'; m.xLiteral = m.yLiteral = m.xCounter = m.yCounter = null; } else { m.xCoordinateType = m.yCoordinateType = 'LITERAL'; m.conditionId = null; } changed(); } },
+    h('option', { value: 'P', selected: !onCond }, 'Fixed position'), ev.event.type === 'IMAGE_EVENT' && h('option', { value: 'C', selected: onCond }, 'On detected condition'));
+  return h('div', { class: 'sub' }, row(label, mode,
+    !onCond && btn('Pick', () => startPick('point', p => { Object.assign(m, litPos(p.x, p.y)); m.xCounter = m.yCounter = null; S.pt = null; changed(); }, 'Click the position on the screenshot'))),
+    onCond ? row('Condition', h('select', { onchange: e => { m.conditionId = e.target.value === '' ? null : +e.target.value; touch(); } },
+      h('option', { value: '' }, '(whichever was detected — OR events only)'), screenConds.map(c => h('option', { value: c.id, selected: c.id === m.conditionId }, c.name || condLabel(c.type)))))
+      : [axisEd('X', m, 'x'), axisEd('Y', m, 'y')],
+    axisEd('Offset X', m, 'xOffset', true), axisEd('Offset Y', m, 'yOffset', true));
+}
+function posText(ev, m) {
+  if (m.xCoordinateType === 'CONDITION') { const c = ev.conditions.find(c => c.id === m.conditionId); return `on ${c ? c.name || 'condition' : 'detected condition'}`; }
+  const ax = p => m[p + 'CoordinateType'] === 'COUNTER' ? `{${m[p + 'Counter'] || '?'}}` : (m[p + 'Literal'] ?? '?');
+  return `${ax('x')},${ax('y')}`;
+}
+function actionSummary(ev, a) {
+  const x = a.action, evName = id => sc().events.find(e => e.event.id === id)?.event.name || '?';
+  switch (x.type) {
+    case 'CLICK': { const m = a.gestureFingers[0]?.motions || [], p = m.find(q => q.motionType === 'PRESS'), w = m.find(q => q.motionType === 'WAIT'); return `${p ? posText(ev, p) : '?'} · ${w?.durationMs ?? 1} ms`; }
+    case 'GESTURE': return a.gestureFingers.map(f => f.motions.filter(q => q.motionType === 'PRESS' || q.motionType === 'MOVE').map(q => posText(ev, q)).join(' → ')).join(' | ');
+    case 'PAUSE': return `${x.pauseDuration} ms`;
+    case 'TOGGLE_EVENT': return x.toggleAll ? `${(x.toggleAllType || '?').toLowerCase()} ALL events` : a.eventsToggle.map(t => `${t.type === 'ENABLE' ? '+' : t.type === 'DISABLE' ? '−' : '±'}${evName(t.toggleEventId)}`).join('  ');
+    case 'CHANGE_COUNTER': return `${x.counterName || '?'} ${{ ADD: '+=', MINUS: '−=', SET: '=' }[x.counterOperation] || '?'} ${x.counterOperationValueType === 'COUNTER' ? x.counterOperationCounterName : x.counterOperationValueType === 'CONDITION' ? 'condition position' : x.counterOperationValue}`;
+    case 'SYSTEM': return x.systemActionType || '';
+    case 'TEXT': return x.textValue || '';
+    case 'INTENT': return `${x.isBroadcast ? 'broadcast' : 'start'} ${x.intentAction || ''}`;
+    case 'NOTIFICATION': return x.notificationMessageText || '';
+    case 'SCREENSHOT': return x.screenshotPath || '';
+  }
+  return '';
+}
+function actionCard(ev, a, i) {
+  const x = a.action, body = [row('Name', fTxt(x, 'name', { ph: '(optional)' }),
+    fSel(x, 'type', ACTIONS, { after: () => { const n = newAction(ev, x.type); n.action.id = x.id; n.action.name = x.name; ev.actions[i] = n; renderPanel(); } }))];
+  if (x.type === 'CLICK') {
+    if (!a.gestureFingers.length) a.gestureFingers = [newFinger([])];
+    const ms = a.gestureFingers[0].motions; let p = ms.find(q => q.motionType === 'PRESS'), w = ms.find(q => q.motionType === 'WAIT');
+    if (!p) { p = newMotion('PRESS', litPos(null, null)); ms.unshift(p); }
+    if (!w) { w = newMotion('WAIT', { durationMs: 1 }); ms.splice(1, 0, w); }
+    if (!ms.some(q => q.motionType === 'RELEASE')) ms.push(newMotion('RELEASE'));
+    body.push(posEd(ev, p, 'Tap'), row('Press ms', fNum(w, 'durationMs', { min: 1, max: 59999 })));
+  }
+  if (x.type === 'GESTURE') {
+    a.gestureFingers.forEach((f, fi) => {
+      const ms = f.motions, add = (type, extra) => { const at = ms.length && ms[ms.length - 1].motionType === 'RELEASE' ? ms.length - 1 : ms.length; ms.splice(at, 0, newMotion(type, extra)); changed(); };
+      body.push(h('div', { class: 'sub' }, row(`Finger ${fi + 1}`, h('span', { class: 'mu' }, 'starts at ms'), fNum(f.finger, 'startTimeMs', { min: 0, w: 80 }),
+        btn('+ Move', () => add('MOVE', { ...litPos(null, null), durationMs: 250 })), btn('+ Wait', () => add('WAIT', { durationMs: 200 })),
+        btn('✕ finger', () => { a.gestureFingers.splice(fi, 1); changed(); })),
+        ms.map((m, mi) => {
+          const rm = mi > 0 && m.motionType !== 'RELEASE' ? btn('✕', () => { ms.splice(mi, 1); changed(); }, 'mini') : null;
+          if (m.motionType === 'PRESS') return posEd(ev, m, 'Press at');
+          if (m.motionType === 'MOVE') return [posEd(ev, m, 'Move to'), row('', h('span', { class: 'mu' }, 'in ms'), fNum(m, 'durationMs', { min: 1 }), rm)];
+          if (m.motionType === 'WAIT') return row('Hold still', fNum(m, 'durationMs', { min: 1 }), h('span', { class: 'mu' }, 'ms'), rm);
+          return row('Release', fSel(m, 'releaseHoldType', [['', 'right away'], ['UNTIL_UNFULFILLED', 'when conditions stop matching'], ['UNTIL_ACTIONS_END', 'when the actions end'], ['FOR_DURATION', 'after…']], { after: renderPanel }),
+            m.releaseHoldType === 'FOR_DURATION' && [fNum(m, 'holdDurationMs', { min: 1 }), h('span', { class: 'mu' }, 'ms')]);
+        })));
+    });
+    body.push(row('', btn('+ Finger', () => { a.gestureFingers.push(newFinger([newMotion('PRESS', litPos(null, null)), newMotion('MOVE', { ...litPos(null, null), durationMs: 250 }), newMotion('RELEASE')])); changed(); })));
+  }
+  if (x.type === 'PAUSE') body.push(row('Wait ms', fNum(x, 'pauseDuration', { min: 0, w: 100 })));
+  if (x.type === 'TOGGLE_EVENT') {
+    body.push(row('Target', fChk(x, 'toggleAll', 'all events of this script', { after: () => { if (x.toggleAll && !x.toggleAllType) x.toggleAllType = 'DISABLE'; renderPanel(); } }),
+      x.toggleAll && fSel(x, 'toggleAllType', [['ENABLE', 'Enable'], ['DISABLE', 'Disable'], ['TOGGLE', 'Toggle']])));
+    if (!x.toggleAll) {
+      const TT = [['ENABLE', 'Enable'], ['DISABLE', 'Disable'], ['TOGGLE', 'Toggle']], has = new Set(a.eventsToggle.map(t => t.toggleEventId));
+      const addT = (id, type) => { if (!has.has(id)) { a.eventsToggle.push({ id: nid(), actionId: x.id, type, toggleEventId: id }); has.add(id); } };
+      const evOpt = e => h('option', { value: e.event.id }, (e.event.type === 'TRIGGER_EVENT' ? '⚡ ' : '') + (e.event.name || '(no name)'));
+      const bulk = { prefix: '', type: 'ENABLE' };
+      body.push(a.eventsToggle.map((t, ti) => row('', fSel(t, 'type', TT), h('select', { onchange: e => { t.toggleEventId = +e.target.value; touch(); } },
+          sc().events.map(e => h('option', { value: e.event.id, selected: e.event.id === t.toggleEventId }, (e.event.type === 'TRIGGER_EVENT' ? '⚡ ' : '') + (e.event.name || '(no name)')))),
+          btn('✕', () => { a.eventsToggle.splice(ti, 1); changed(); }, 'mini'))),
+        row('Add', h('select', { onchange: e => { if (e.target.value) { addT(+e.target.value, 'ENABLE'); changed(); } } }, h('option', { value: '' }, '+ event…'), sc().events.filter(e => !has.has(e.event.id)).map(evOpt)),
+          !has.has(ev.event.id) && btn('Disable this event', () => { addT(ev.event.id, 'DISABLE'); changed(); })),
+        row('Add many', fSel(bulk, 'type', TT), fTxt(bulk, 'prefix', { w: 130, ph: 'name starts with…' }),
+          btn('Add', () => { if (!bulk.prefix) return; sc().events.filter(e => e.event.name.startsWith(bulk.prefix)).forEach(e => addT(e.event.id, bulk.type)); changed(); })));
+    }
+  }
+  if (x.type === 'CHANGE_COUNTER') {
+    body.push(row('Counter', fCounter(x, 'counterName'), fSel(x, 'counterOperation', [['ADD', 'add'], ['MINUS', 'subtract'], ['SET', 'set to']])),
+      row('Value', fSel(x, 'counterOperationValueType', [['NUMBER', 'number'], ['COUNTER', 'another counter'], ...(ev.event.type === 'IMAGE_EVENT' ? [['CONDITION', 'position of a detected condition']] : [])], { after: renderPanel, def: 'NUMBER' }),
+        x.counterOperationValueType === 'COUNTER' ? fCounter(x, 'counterOperationCounterName')
+          : x.counterOperationValueType === 'CONDITION' ? [fSel(x, 'counterOperationConditionId', [['', '(choose)'], ...ev.conditions.map(c => [c.id, c.name || condLabel(c.type)])], { num: true }),
+            fSel(x, 'counterOperationConditionPositionType', [['', '(choose)'], ['CONDITION_LEFT', 'left'], ['CONDITION_TOP', 'top'], ['CONDITION_RIGHT', 'right'], ['CONDITION_BOTTOM', 'bottom'], ['CONDITION_CENTER_X', 'centre x'], ['CONDITION_CENTER_Y', 'centre y']])]
+          : fNum(x, 'counterOperationValue', { float: true, w: 90 })));
+  }
+  if (x.type === 'SYSTEM') body.push(row('Key', fSel(x, 'systemActionType', [['BACK', 'Back'], ['HOME', 'Home'], ['RECENT_APPS', 'Recent apps']])));
+  if (x.type === 'TEXT') body.push(row('Text', fTxt(x, 'textValue', { w: 300, title: 'Write {counter name} to insert a counter value' })), row('', fChk(x, 'textValidateInput', 'press Enter after'), h('span', { class: 'mu' }, '{counter} inserts a counter value')));
+  if (x.type === 'NOTIFICATION') body.push(row('Message', fTxt(x, 'notificationMessageText', { w: 300 })), row('Importance', fSel(x, 'notificationImportance', [[1, 'Min'], [2, 'Low'], [3, 'Default'], [4, 'High']], { num: true }), h('span', { class: 'mu' }, '{counter} inserts a counter value')));
+  if (x.type === 'SCREENSHOT') body.push(row('Save path', fTxt(x, 'screenshotPath', { w: 300, ph: '(app default)' })));
+  if (x.type === 'INTENT') {
+    body.push(row('Send as', fSel(x, 'isBroadcast', [['false', 'Start activity'], ['true', 'Broadcast']], { def: String(!!x.isBroadcast), after: () => { x.isBroadcast = x.isBroadcast === 'true' || x.isBroadcast === true; } }), fChk(x, 'isAdvanced', 'advanced')),
+      row('Action', fTxt(x, 'intentAction', { w: 300, ph: 'android.intent.action.MAIN' })),
+      row('Component', fTxt(x, 'componentName', { w: 300, ph: 'package/.Activity' })),
+      row('Flags', fNum(x, 'flags', { min: 0, w: 120 })),
+      a.intentExtras.map((ex, xi) => row('Extra', fSel(ex, 'type', ['BOOLEAN', 'BYTE', 'CHAR', 'DOUBLE', 'INTEGER', 'FLOAT', 'SHORT', 'STRING'].map(t => [t, t])), fTxt(ex, 'key', { w: 110, ph: 'key' }), fTxt(ex, 'value', { w: 110, ph: 'value' }),
+        btn('✕', () => { a.intentExtras.splice(xi, 1); changed(); }, 'mini'))),
+      row('', btn('+ Extra', () => { a.intentExtras.push({ id: nid(), actionId: x.id, type: 'STRING', key: '', value: '' }); changed(); })));
+  }
+  return card('a' + x.id, `${i + 1}. ${ACTIONS.find(t => t[0] === x.type)?.[1] || x.type}`, (x.name ? x.name + ' · ' : '') + actionSummary(ev, a), body, listTools(ev.actions, i, {
+    dup: () => { const n = JSON.parse(JSON.stringify(a)); n.action.id = nid(); n.gestureFingers.forEach(f => { f.finger.id = nid(); f.motions.forEach(m => m.id = nid()); }); n.intentExtras.forEach(e => e.id = nid()); n.eventsToggle.forEach(e => e.id = nid()); ev.actions.splice(i + 1, 0, n); changed(); } }));
+}
+
+/* ---------- other tabs ---------- */
+function countersEditor() {
+  const uses = counterUses(cur()), list = sc().counters, declared = new Set(list.map(c => c.name)), missing = [...uses.keys()].filter(n => !knownCounters(cur()).has(n));
+  return [h('p', { class: 'mu' }, 'Counters are shared by name with included modules. Renaming one here renames it everywhere in this script.'),
+    list.map((c, i) => row('', h('input', { type: 'text', value: c.name, style: 'width:190px', onchange: e => { const n = e.target.value.trim(); if (!n || (n !== c.name && declared.has(n))) { e.target.value = c.name; return toast('That name is empty or already used.'); } renameCounter(c.name, n); c.name = n; changed(); } }),
+      h('span', { class: 'mu' }, 'starts at'), fNum(c, 'startingValue', { float: true, w: 80 }), h('span', { class: 'tag' }, `${uses.get(c.name) || 0} uses`),
+      btn('✕', () => { if ((uses.get(c.name) || 0) && !confirm(`"${c.name}" is still used ${uses.get(c.name)} times. Delete the declaration anyway?`)) return; list.splice(i, 1); changed(); }, 'mini'))),
+    row('', btn('+ Counter', () => { let n = 'counter', k = 1; while (declared.has(n)) n = 'counter ' + (++k); list.push({ name: n, scenarioId: sc().scenario.id, startingValue: 0 }); changed(); }),
+      missing.length ? btn(`Declare ${missing.length} used but undeclared`, () => { missing.forEach(n => list.push({ name: n, scenarioId: sc().scenario.id, startingValue: 0 })); changed(); }) : null)];
+}
+function menuEditor() {
+  const menu = cur().data.menu, cs = [['', '(choose counter)'], ...sc().counters.map(c => [c.name, c.name])];
+  return [h('p', { class: 'mu' }, 'Questions asked when the script is started with the overlay play button. Each answer becomes the start value of one counter of this script.'),
+    menu.map((m, i) => card('m' + i, `${i + 1}. ${m.type}`, `${m.label || m.counterName || ''}`, [
+      row('Counter', fSel(m, 'counterName', cs.some(c => c[0] === m.counterName) ? cs : [...cs, [m.counterName, m.counterName + ' (missing)']])),
+      row('Question', fTxt(m, 'label', { w: 280, ph: '(counter name is used if empty)' })),
+      row('Answer type', fSel(m, 'type', [['SWITCH', 'Switch (0 / 1)'], ['CHOICE', 'Choice'], ['NUMBER', 'Number']], { after: () => { if (m.type === 'CHOICE') m.options = m.options || []; renderPanel(); } })),
+      m.type === 'NUMBER' && row('Limits', h('span', { class: 'mu' }, 'min'), fNum(m, 'min', { float: true, w: 80 }), h('span', { class: 'mu' }, 'max'), fNum(m, 'max', { float: true, w: 80 })),
+      m.type === 'CHOICE' && [(m.options || []).map((o, oi) => row('Option', fTxt(o, 'label', { w: 150, ph: 'label' }), h('span', { class: 'mu' }, '='), fNum(o, 'value', { float: true, w: 80 }), listTools(m.options, oi))),
+        row('', btn('+ Option', () => { (m.options = m.options || []).push({ label: '', value: m.options.length }); changed(); }))],
+    ], listTools(menu, i))),
+    row('', btn('+ Menu item', () => { menu.push({ counterName: '', label: '', type: 'NUMBER', options: [] }); S.open.add('m' + (menu.length - 1)); changed(); }))];
+}
+function modulesEditor() {
+  const inc = cur().data.includes, own = [['', '(none)'], ...sc().counters.map(c => [c.name, c.name])];
+  return [h('p', { class: 'mu' }, 'Other scripts loaded with this one, by script name. Scripts open in this workspace are saved into the same zip, which is how a module travels with its host.'),
+    inc.map((m, i) => { const withMissing = (v, o) => !v || o.some(x => x[0] === v) ? o : [...o, [v, v + ' (not in this script)']];
+      return card('i' + i, `${i + 1}. ${m.moduleName || '(no name)'}`, [m.callCounter && `call: ${m.callCounter}`, m.loadWhenCounter && `load when ${m.loadWhenCounter} = ${m.loadWhenValue}`].filter(Boolean).join(' · '), [
+        row('Script name', fTxt(m, 'moduleName', { w: 280, list: 'dlScripts' })),
+        row('Call counter', fCounter(m, 'callCounter', { ph: '(none: runs alongside)', w: 190 }), fChk(m, 'pauseHost', 'pause this script while it runs', { def: true })),
+        row('Load only when', fSel(m, 'loadWhenCounter', withMissing(m.loadWhenCounter, own), { after: renderPanel }), m.loadWhenCounter && [h('span', { class: 'mu' }, '='), fNum(m, 'loadWhenValue', { float: true, w: 80 })]),
+      ], listTools(inc, i)); }),
+    row('', btn('+ Module', () => { inc.push({ moduleName: '', pauseHost: true }); S.open.add('i' + (inc.length - 1)); changed(); }))];
+}
+function scriptEditor() {
+  const s = sc().scenario, c = cur();
+  return [row('Name', fTxt(s, 'name', { w: 320 })),
+    row('Quality', fNum(s, 'detectionQuality', { min: 400, max: 10000, w: 90 }), h('span', { class: 'mu' }, '400 – 10000 (app default 1200)')),
+    row('Options', fChk(s, 'randomize', 'randomize taps'), fChk(s, 'keepScreenOn', 'keep screen on')),
+    row('Screen', `${W}×${H} (fixed)`),
+    row('Opened from', c.srcVersion ? `format ${c.srcVersion}, header ${c.srcSize[0]}×${c.srcSize[1]}` : 'created here'),
+    row('Saved as', `format ${OUT_VERSION}, ${c.images.size} image(s) loaded`),
+    row('', btn('Remove this script from the workspace', () => { if (!confirm('Remove this script from the workspace? Unsaved changes to it are lost.')) return; S.scripts.splice(S.cur, 1); selectScript(S.scripts.length ? 0 : -1); }))];
+}
+function problemsView() {
+  if (!problems.length) return h('p', { class: 'ok', style: 'color:var(--ok)' }, 'No problems found.');
+  return problems.slice().sort((a, b) => a.lvl.localeCompare(b.lvl)).map(p => h('div', { class: 'prob', onclick: () => { if (p.evId != null) { const e = sc().events.find(x => x.event.id === p.evId); if (e) { S.evType = e.event.type; selectEvent(p.evId); } } } },
+    h('b', { class: p.lvl === 'E' ? 'er' : 'wa' }, p.lvl === 'E' ? 'Error ' : 'Warning '), p.evName != null && h('span', { class: 'tag' }, p.evName), ' ', p.msg));
+}
+
+/* ---------- screenshots & canvas ---------- */
+function addShots(files) {
+  const list = [...files].filter(f => /\.(png|jpe?g|webp|bmp)$/i.test(f.name)).sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
+  if (!list.length) return toast('No image files found there.');
+  const first = S.shots.length; for (const f of list) S.shots.push({ name: f.webkitRelativePath || f.name, file: f, url: URL.createObjectURL(f) });
+  renderShots(); selectShot(first);
+}
+function renderShots() {
+  $('shots').replaceChildren(...(S.shots.length ? S.shots.map((s, i) => h('figure', { class: i === S.shot ? 'on' : '', title: s.name, onclick: () => selectShot(i) }, h('img', { src: s.url, loading: 'lazy' }), h('figcaption', {}, s.name)))
+    : [h('span', { class: 'mu', style: 'align-self:center;padding:0 10px' }, 'Load a folder of 960×540 screenshots to use them as reference: draw image conditions and areas on them, and pick tap positions.')]));
+}
+async function selectShot(i) {
+  S.shot = i; const s = S.shots[i]; if (!s) return;
+  const bmp = await createImageBitmap(s.file, { colorSpaceConversion: 'none' });
+  S.bmp = bmp; S.shotCanvas = mkCanvas(bmp.width, bmp.height); S.shotCanvas.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0);
+  [...$('shots').children].forEach((f, k) => f.classList.toggle('on', k === i)); $('shots').children[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  renderCanvasBar(); draw();
+}
+function pixelAt(x, y) {
+  const c = S.shotCanvas; if (!c) return null;
+  return c.getContext('2d').getImageData(Math.floor(x * c.width / W), Math.floor(y * c.height / H), 1, 1).data;
+}
+function condRect(c) {
+  if (c.type === 'ON_IMAGE_DETECTED') return c.areaLeft == null ? null : { l: c.areaLeft, t: c.areaTop, r: c.areaRight, b: c.areaBottom };
+  return c.detectionAreaLeft == null ? null : { l: c.detectionAreaLeft, t: c.detectionAreaTop, r: c.detectionAreaRight, b: c.detectionAreaBottom };
+}
+function resolvePos(ev, m) {
+  const off = p => m[p + 'OffsetCoordinateType'] === 'LITERAL' ? (m[p + 'OffsetLiteral'] || 0) : 0;
+  if (m.xCoordinateType === 'CONDITION') { const c = ev.conditions.find(c => c.id === m.conditionId) || ev.conditions.find(c => condRect(c)), r = c && condRect(c); return r ? { x: (r.l + r.r) / 2 + off('x'), y: (r.t + r.b) / 2 + off('y') } : null; }
+  if (m.xLiteral == null || m.yLiteral == null || m.xCoordinateType === 'COUNTER' || m.yCoordinateType === 'COUNTER') return null;
+  return { x: m.xLiteral + off('x'), y: m.yLiteral + off('y') };
+}
+function draw() {
+  const cv = $('cv'), g = cv.getContext('2d'); g.setLineDash([]); g.clearRect(0, 0, W, H);
+  if (S.bmp) g.drawImage(S.bmp, 0, 0, W, H); else { g.fillStyle = '#111'; g.fillRect(0, 0, W, H); g.fillStyle = '#666'; g.font = '16px Segoe UI'; g.textAlign = 'center'; g.fillText('No screenshot loaded — condition images are shown at their position', W / 2, H - 14); g.textAlign = 'left'; }
+  const label = (t, x, y, col) => { g.font = '11px Segoe UI'; const w = g.measureText(t).width + 6; x = clamp(x, 0, W - w); y = clamp(y, 13, H - 2); g.fillStyle = '#000b'; g.fillRect(x, y - 12, w, 14); g.fillStyle = col; g.fillText(t, x + 3, y - 1); };
+  const ev = curEvent();
+  if (ev) {
+    if (S.show.tpl || !S.bmp) for (const c of ev.conditions) { const im = c.type === 'ON_IMAGE_DETECTED' && cur().images.get(c.path); if (im && c.areaLeft != null) g.drawImage(im.canvas, c.areaLeft, c.areaTop); }
+    if (S.show.areas) ev.conditions.forEach((c, i) => {
+      const col = c.shouldBeDetected === false ? '#ff6b6b' : '#4ad07d', r = condRect(c); g.lineWidth = 1.5; g.strokeStyle = col;
+      if (c.type === 'ON_IMAGE_DETECTED') { if (r) { g.setLineDash([]); g.strokeRect(r.l - .5, r.t - .5, r.r - r.l + 1, r.b - r.t + 1); label(`${i + 1} ${c.name || ''}`, r.l, r.t - 2, col); }
+        if (c.detectionType === 3 && c.detectionAreaLeft != null) { g.setLineDash([5, 4]); g.strokeRect(c.detectionAreaLeft - .5, c.detectionAreaTop - .5, c.detectionAreaRight - c.detectionAreaLeft + 1, c.detectionAreaBottom - c.detectionAreaTop + 1); } }
+      else if (r) { g.setLineDash([5, 4]); g.strokeRect(r.l - .5, r.t - .5, r.r - r.l + 1, r.b - r.t + 1); label(`${i + 1} ${condLabel(c.type)} ${c.name || ''}`, r.l, r.t - 2, col); }
+      g.setLineDash([]);
+    });
+    if (S.show.actions) ev.actions.forEach((a, i) => {
+      if (a.action.type !== 'CLICK' && a.action.type !== 'GESTURE') return;
+      for (const f of a.gestureFingers) {
+        const pts = f.motions.filter(m => m.motionType === 'PRESS' || m.motionType === 'MOVE').map(m => resolvePos(ev, m)).filter(Boolean); if (!pts.length) continue;
+        g.strokeStyle = '#4c9dff'; g.fillStyle = '#4c9dff'; g.lineWidth = 2;
+        if (pts.length > 1) { g.beginPath(); pts.forEach((p, k) => k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.stroke();
+          const a2 = pts[pts.length - 2], b = pts[pts.length - 1], an = Math.atan2(b.y - a2.y, b.x - a2.x); g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - 10 * Math.cos(an - .4), b.y - 10 * Math.sin(an - .4)); g.lineTo(b.x - 10 * Math.cos(an + .4), b.y - 10 * Math.sin(an + .4)); g.fill(); }
+        const p = pts[0]; g.beginPath(); g.arc(p.x, p.y, 7, 0, 7); g.stroke(); g.beginPath(); g.moveTo(p.x - 11, p.y); g.lineTo(p.x + 11, p.y); g.moveTo(p.x, p.y - 11); g.lineTo(p.x, p.y + 11); g.lineWidth = 1; g.stroke();
+        label(`a${i + 1}`, p.x + 9, p.y - 8, '#9cc8ff');
+      }
+    });
+  }
+  const r = S.drag ? rectOf(S.drag.a, S.drag.b) : S.sel;
+  if (r) { g.strokeStyle = '#ffd84a'; g.lineWidth = 1; g.setLineDash([4, 3]); g.strokeRect(r.l - .5, r.t - .5, r.r - r.l + 1, r.b - r.t + 1); g.setLineDash([]); label(`${r.r - r.l}×${r.b - r.t}`, r.l, r.b + 14, '#ffd84a'); }
+  if (S.pt && !S.drag) { g.strokeStyle = '#ffd84a'; g.lineWidth = 1; g.beginPath(); g.moveTo(S.pt.x - 9, S.pt.y + .5); g.lineTo(S.pt.x + 10, S.pt.y + .5); g.moveTo(S.pt.x + .5, S.pt.y - 9); g.lineTo(S.pt.x + .5, S.pt.y + 10); g.stroke(); }
+}
+function applyZoom() {
+  const cv = $('cv'), st = $('stage'), z = S.zoom === 'fit' ? Math.min((st.clientWidth - 16) / W, (st.clientHeight - 16) / H) : +S.zoom;
+  cv.style.width = Math.max(120, Math.round(W * z)) + 'px'; cv.style.height = Math.max(68, Math.round(H * z)) + 'px'; cv.classList.toggle('px', z >= 2);
+}
+function renderCanvasBar() {
+  const s = S.shots[S.shot], sz = S.shotCanvas ? `${S.shotCanvas.width}×${S.shotCanvas.height}` : '';
+  const tg = (k, l) => h('label', {}, h('input', { type: 'checkbox', checked: S.show[k], onchange: e => { S.show[k] = e.target.checked; draw(); } }), ' ' + l);
+  $('cbar').replaceChildren(h('span', {}, 'Zoom'), h('select', { onchange: e => { S.zoom = e.target.value; applyZoom(); } }, [['fit', 'Fit'], [1, '100%'], [1.5, '150%'], [2, '200%'], [3, '300%'], [4, '400%']].map(([v, l]) => h('option', { value: v, selected: String(v) === String(S.zoom) }, l))),
+    tg('areas', 'condition areas'), tg('actions', 'taps & gestures'), tg('tpl', 'paste condition images'),
+    h('span', { id: 'coord', class: 'mu', style: 'width:215px;overflow:hidden' }, ''),
+    s ? h('span', { class: S.shotCanvas && (S.shotCanvas.width !== W || S.shotCanvas.height !== H) ? 'er' : 'mu' }, `${s.name} · ${sz}${S.shotCanvas && (S.shotCanvas.width !== W || S.shotCanvas.height !== H) ? ' — not 960×540, shown stretched' : ''}`) : '');
+}
+function renderQuick() {
+  const q = $('qbar'), ev = curEvent(), img = ev && ev.event.type === 'IMAGE_EVENT';
+  if (S.pick) return q.replaceChildren(h('span', { id: 'pickmsg' }, S.pick.msg), btn('Cancel (Esc)', cancelPick));
+  if (!cur()) return q.replaceChildren(h('span', { class: 'mu' }, 'Start with “New script” or “Open zip…”.'));
+  const kids = [];
+  if (S.sel) { const r = S.sel; kids.push(h('span', {}, `Selection ${r.l},${r.t} → ${r.r},${r.b} (${r.r - r.l}×${r.b - r.t})`),
+    btn('+ New event: tap this image', () => quickEvent(r), 'pri'),
+    img && btn('+ Image condition', () => addCond(ev, 'ON_IMAGE_DETECTED', r)), img && btn('+ Text', () => addCond(ev, 'ON_TEXT_DETECTED', r)), img && btn('+ Number', () => addCond(ev, 'ON_NUMBER_DETECTED', r)), img && btn('+ Colour', () => addCond(ev, 'ON_COLOR_DETECTED', r)),
+    btn('Clear', () => { S.sel = null; renderQuick(); draw(); }));
+  } else if (S.pt) { const p = S.pt; kids.push(h('span', {}, `Point ${p.x},${p.y}`),
+    ev && btn('+ Click here', () => { const a = newAction(ev, 'CLICK', { pos: litPos(p.x, p.y) }); ev.actions.push(a); S.open.add('a' + a.action.id); S.pt = null; changed(); renderQuick(); }, 'pri'),
+    btn('Clear', () => { S.pt = null; renderQuick(); draw(); }));
+  } else kids.push(h('span', { class: 'mu' }, 'Drag on the screenshot to select an area, or click to mark a point.'));
+  q.replaceChildren(...kids);
+}
+async function quickEvent(r) {
+  const path = await cropShot(r); if (!path) return;
+  const ev = newEvent('IMAGE_EVENT'), c = newCond(ev, 'ON_IMAGE_DETECTED');
+  Object.assign(c, { path, areaLeft: r.l, areaTop: r.t, areaRight: r.r, areaBottom: r.b, name: 'Condition' }); ev.conditions.push(c);
+  ev.actions.push(newAction(ev, 'CLICK', { pos: { xCoordinateType: 'CONDITION', yCoordinateType: 'CONDITION', conditionId: c.id } }));
+  S.sel = null; S.evType = 'IMAGE_EVENT'; S.open.add('c' + c.id); touch(); selectEvent(ev.event.id);
+}
+function startPick(kind, cb, msg) { S.pick = { kind, cb, msg: msg + (kind === 'rect' ? ' (drag).' : ' (click).') }; renderQuick(); }
+function cancelPick() { S.pick = null; S.drag = null; renderQuick(); draw(); }
+const rectOf = (a, b) => ({ l: Math.min(a.x, b.x), t: Math.min(a.y, b.y), r: Math.min(W, Math.max(a.x, b.x) + 1), b: Math.min(H, Math.max(a.y, b.y) + 1) });
+function cvPoint(e) { const r = $('cv').getBoundingClientRect(); return { x: clamp(Math.floor((e.clientX - r.left) * W / r.width), 0, W - 1), y: clamp(Math.floor((e.clientY - r.top) * H / r.height), 0, H - 1) }; }
+function initCanvas() {
+  const cv = $('cv');
+  cv.addEventListener('mousedown', e => { if (e.button !== 0) return; const p = cvPoint(e); S.drag = { a: p, b: p }; e.preventDefault(); });
+  window.addEventListener('mousemove', e => {
+    if (e.target === cv || S.drag) { const p = cvPoint(e), px = pixelAt(p.x, p.y), el = $('coord'); if (el) el.textContent = `x ${p.x}  y ${p.y}` + (px ? `  rgb ${px[0]},${px[1]},${px[2]}` : ''); if (S.drag) { S.drag.b = p; draw(); } }
+  });
+  window.addEventListener('mouseup', () => {
+    if (!S.drag) return; const { a, b } = S.drag; S.drag = null; const moved = Math.abs(a.x - b.x) > 2 || Math.abs(a.y - b.y) > 2, pk = S.pick;
+    if (pk) { if (pk.kind === 'rect' && !moved) { draw(); return; } S.pick = null; renderQuick(); pk.cb(pk.kind === 'rect' ? rectOf(a, b) : a); draw(); return; }
+    if (moved) { S.sel = rectOf(a, b); S.pt = null; } else { S.pt = a; S.sel = null; }
+    renderQuick(); draw();
+  });
+  new ResizeObserver(() => requestAnimationFrame(applyZoom)).observe($('stage'));
+}
+
+/* ---------- top bar ---------- */
+async function openZips(files) {
+  for (const f of files) { try { const o = await openZipBytes(await f.arrayBuffer(), f.name); toast(`Opened ${o.length} script(s) from ${f.name}`); } catch (e) { console.error(e); alert(`${f.name}: ${e.message}`); } }
+  if (S.scripts.length) selectScript(S.scripts.length - 1);
+}
+async function save() {
+  if (!cur()) return;
+  const errs = S.scripts.flatMap(s => validate(s).filter(p => p.lvl === 'E'));
+  if (errs.length && !confirm(`There are ${errs.length} error(s) (see the Problems tab). The app may drop events or refuse the file. Save anyway?`)) return;
+  const blob = await buildZip(), a = h('a', { href: URL.createObjectURL(blob), download: (sc().scenario.name || 'script').replace(/[\\/:*?"<>|]+/g, '_').trim() + '.zip' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  S.dirty = false; renderBar(); toast(`Saved ${S.scripts.length} script(s) to your downloads folder.`);
+}
+function init() {
+  $('bNew').onclick = () => { S.scripts.push(newScript()); S.dirty = true; selectScript(S.scripts.length - 1); S.tab = 'script'; renderTabs(); renderPanel(); };
+  $('bOpen').onclick = () => $('fZip').click(); $('fZip').onchange = e => { openZips([...e.target.files]); e.target.value = ''; };
+  $('bDir').onclick = () => $('fDir').click(); $('fDir').onchange = e => { addShots(e.target.files); e.target.value = ''; };
+  $('bFiles').onclick = () => $('fFiles').click(); $('fFiles').onchange = e => { addShots(e.target.files); e.target.value = ''; };
+  $('bSave').onclick = save; $('scriptSel').onchange = e => selectScript(+e.target.value);
+  $('evFilter').oninput = renderList;
+  $('bAddEv').onclick = () => { if (!cur()) return toast('Create or open a script first.'); const ev = newEvent(S.evType); touch(); selectEvent(ev.event.id); };
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pick) cancelPick(); if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
+  window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => { e.preventDefault(); const fs = [...(e.dataTransfer?.files || [])]; const z = fs.filter(f => /\.zip$/i.test(f.name)); if (z.length) openZips(z); const im = fs.filter(f => !/\.zip$/i.test(f.name)); if (im.length) addShots(im); });
+  window.addEventListener('error', e => { if (!/ResizeObserver/.test(e.message)) toast('Error: ' + e.message, 8000); });
+  window.addEventListener('unhandledrejection', e => toast('Error: ' + (e.reason?.message || e.reason), 8000));
+  initCanvas(); renderShots(); renderAll(); applyZoom();
+}
+init();
+
+/* ---------- self-test: index.html?selftest=<url of an export zip> (needs a browser allowed to fetch that url) ---------- */
+(async () => {
+  const url = new URLSearchParams(location.search).get('selftest'); if (!url) return;
+  const res = { ok: false, steps: [] }, pre = h('pre', { id: 'selftest', style: 'position:fixed;left:0;bottom:0;max-height:30%;overflow:auto;margin:0;background:#000c;font-size:10px;z-index:8' }); document.body.append(pre);
+  try {
+    const opened = await openZipBytes(await (await fetch(url)).arrayBuffer(), url); selectScript(0);
+    let named = 0, total = 0; for (const s of opened) for (const [n, im] of s.images) { total++; if (n === `Condition_${javaHash(im.rgba)}.png`) named++; }
+    res.steps.push(`opened ${opened.length} script(s), ${opened[0].data.scenario.events.length} events, format ${opened[0].srcVersion}`);
+    res.hashNames = `${named}/${total} image names equal the pixel hash`;
+    for (const ev of sc().events) { S.evType = ev.event.type; ev.conditions.forEach(c => S.open.add('c' + c.id)); ev.actions.forEach(a => S.open.add('a' + a.action.id)); selectEvent(ev.event.id); }
+    for (const t of ['counters', 'menu', 'modules', 'script', 'problems']) { S.tab = t; renderPanel(); }
+    res.steps.push('rendered every event and tab');
+    const first = JSON.stringify(opened.map(serialize)), before = S.scripts.length;
+    const again = await openZipBytes(await (await buildZip()).arrayBuffer(), 'saved');
+    const second = JSON.stringify(again.map(s => { const o = serialize(s); return o; }));
+    const strip = j => j.replace(/"scenario":\{"id":\d+/g, '"scenario":{"id":0').replace(/"scenarioId":\d+/g, '"scenarioId":0');
+    res.roundTrip = strip(first) === strip(second); res.imagesKept = again.every((s, i) => s.images.size === opened[i].images.size);
+    S.scripts.length = before;
+    S.scripts.push(newScript('selftest')); selectScript(S.scripts.length - 1);
+    const im = new Uint8ClampedArray(4 * 6 * 5).map((_, i) => i % 4 === 3 ? 255 : (i * 37) % 256), path = await storeImage(cur(), im, 6, 5);
+    const ev = newEvent('IMAGE_EVENT', 'all types'), tr = newEvent('TRIGGER_EVENT', 'trig');
+    for (const [t] of SCREEN_CONDS) { const c = newCond(ev, t, { rect: { l: 10, t: 10, r: 60, b: 40 } }); if (t === 'ON_IMAGE_DETECTED') Object.assign(c, { path, areaLeft: 10, areaTop: 10, areaRight: 16, areaBottom: 15, detectionType: 3 }), padArea(c, 20); ev.conditions.push(c); S.open.add('c' + c.id); }
+    for (const [t] of TRIGGER_CONDS) { const c = newCond(tr, t); tr.conditions.push(c); S.open.add('c' + c.id); }
+    for (const [t] of ACTIONS) { const a = newAction(ev, t); ev.actions.push(a); S.open.add('a' + a.action.id); }
+    tr.actions.push(newAction(tr, 'TOGGLE_EVENT')); cur().data.menu.push({ counterName: 'x', label: 'q', type: 'CHOICE', options: [{ label: 'a', value: 1 }] }); cur().data.includes.push({ moduleName: 'm', pauseHost: true });
+    sc().counters.push({ name: 'x', scenarioId: 1, startingValue: 0 });
+    selectEvent(ev.event.id); selectEvent(tr.event.id); for (const t of ['counters', 'menu', 'modules', 'script', 'problems']) { S.tab = t; renderPanel(); }
+    const back = await openZipBytes(await (await buildZip()).arrayBuffer(), 'new'), nb = back[back.length - 1];
+    res.newScript = `${nb.data.scenario.events.length} events, ${nb.data.scenario.events[0].conditions.length} conditions, ${nb.data.scenario.events[0].actions.length} actions, image ${[...nb.images.keys()][0]} == ${path}: ${nb.images.has(path)}`;
+    res.sample = JSON.stringify(serialize(nb)).slice(0, 1500);
+    res.ok = res.roundTrip && res.imagesKept && named === total && nb.images.has(path);
+  } catch (e) { res.error = String(e && e.stack || e); }
+  pre.textContent = JSON.stringify(res, null, 1); document.title = 'SELFTEST ' + (res.ok ? 'PASS' : 'FAIL');
+})();
+</script>
+</body>
+</html>
