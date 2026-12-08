@@ -198,7 +198,7 @@ $env:ANDROID_SERIAL = 'emulator-5556'   # picks the install target when several 
 ```
 
 - `installFDroidDebug` installs `com.buzbuz.smartautoclicker.debug`.
-- Release APK: `.\gradlew.bat :smartautoclicker:assembleFDroidRelease` (needs the signing config).
+- For a signed release APK, see [APK release and deployment](./DEPLOYMENT.md).
 
 ---
 
